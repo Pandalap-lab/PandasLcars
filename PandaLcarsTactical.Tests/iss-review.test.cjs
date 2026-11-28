@@ -38,7 +38,26 @@ fs.mkdirSync(path.resolve(__dirname,'../qa'),{recursive:true});
   await page.waitForTimeout(150);const size=await page.locator('#issMarker img').boundingBox();assert.equal(size.width,36);assert.equal(size.height,27);sizes.push({height,width:size.width,imageHeight:size.height});
  }
  const alpha=await page.locator('#issMarker img').evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3];});assert.equal(alpha,0);
- await page.evaluate(()=>{const p=viewer.entities.values.find(e=>e.name==='ISS · berechnete Position').position.getValue(viewer.clock.currentTime),c=Cesium.Cartographic.fromCartesian(p);viewer.camera.setView({destination:Cesium.Cartesian3.fromRadians(c.longitude+Math.PI,-c.latitude,12000000)});viewer.scene.requestRender();});await page.waitForTimeout(200);assert.ok(!await page.locator('#issMarker').isVisible());
+ try{
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+   const p=viewer.entities.values.find(e=>e.name==='ISS · berechnete Position').position.getValue(viewer.clock.currentTime),c=Cesium.Cartographic.fromCartesian(p);
+   // ISS visibility is projected in postRender; requestRender alone does not
+   // guarantee that a frame has finished before an arbitrary delay expires.
+   let remove,timeout;
+   const cleanup=()=>{if(remove)remove();clearTimeout(timeout);};
+   try{
+    remove=viewer.scene.postRender.addEventListener(()=>{cleanup();resolve();});
+    timeout=setTimeout(()=>{cleanup();reject(new Error('ISS occlusion frame did not finish within 10 seconds'));},10000);
+    // setView does not cancel a locate flight whose final frame is still pending.
+    viewer.camera.cancelFlight();
+    viewer.camera.setView({destination:Cesium.Cartesian3.fromRadians(c.longitude+Math.PI,-c.latitude,12000000)});
+    viewer.scene.requestRender();
+   }catch(error){cleanup();reject(error);}
+  }));assert.ok(!await page.locator('#issMarker').isVisible());
+ }catch(error){
+  await page.screenshot({path:path.resolve(__dirname,'../qa/iss-review-occlusion-failure.png')}).catch(()=>{});
+  throw error;
+ }
  await page.locator('#issLocate').click();await page.waitForTimeout(1600);
  await page.screenshot({path:path.resolve(__dirname,'../qa/iss-review-night.png')});
  await page.evaluate(()=>{const original=Cesium.JulianDate.now;Cesium.JulianDate.now=()=>Cesium.JulianDate.fromDate(new Date(issTestTime+12*3600000));viewer.clock.currentTime=Cesium.JulianDate.now();viewer.scene.requestRender();window.restoreIssClock=()=>{Cesium.JulianDate.now=original;};});await page.waitForTimeout(250);
