@@ -1,3 +1,7 @@
+# PandasLcars 0.6.17
+
+SpaceX-Uhr mit festen Zeichenpositionen gegen das Wandern unterschiedlich breiter Ziffern. Ausdrücklich freigegebener SPACEX-/MISSION-CONTROL-Schriftzug als unveränderte lokale Bilddatei integriert. Datenstatus mit Wiener Zeitstempel nach unten links verschoben. Bestehende Datenfunktionen und Update-Tasten bleiben erhalten. Details: docs/release-0.6.17.md.
+
 # PandasLcars 0.6.16
 
 Ausschließlich das SpaceX-Board erhält die angepasste Gestaltung nach dem freigegebenen Mockup: größere Schrift, getrennte Countdown-Felder für Tage/Stunden/Minuten/Sekunden, NASA-Archivmotiv, ausgeprägte LCARS-Rundrahmen und klarere Missionsdetails ohne doppelte Angaben zur nächsten Mission. Startkalender, Datenstatus, sichere Streams und echte Starship-Telemetrie bleiben erhalten. Update wie gewohnt über UPDATES SUCHEN. Details: docs/release-0.6.16.md.

@@ -1,6 +1,6 @@
 // Exercises the real 05 navigation and board against a deterministic native
 // bridge. Fixtures are confined to this test and never shipped as live data.
-const fs = require('fs'), path = require('path'), assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path'), assert = require('node:assert/strict'), {createHash} = require('node:crypto');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.PANDA_ASSETS_ROOT ? path.resolve(process.env.PANDA_ASSETS_ROOT) : path.resolve(__dirname, '../PandaLcarsTactical/Assets');
 const qa = path.resolve(__dirname, '../qa'); fs.mkdirSync(qa, {recursive: true});
@@ -64,12 +64,88 @@ const launches = Array.from({length: 10}, (_, i) => ({
     assert.equal(await page.locator('#sxCountdownState').isVisible(), true);
     if (expected !== undefined) assert.equal(await page.locator('#sxCountdownState').textContent(), expected);
   };
+  const assertFooterStatus = async (state, content) => {
+    const status = page.locator('#sxDataStatus');
+    assert.equal(await status.getAttribute('role'), 'status');
+    assert.equal(await status.getAttribute('data-state'), state);
+    assert.match(await status.textContent(), content);
+    const placement = await status.evaluate(element => {
+      const board = document.querySelector('#spacexBoard'), footer = board.querySelector('.sx-footer');
+      const rect = target => { const r = target.getBoundingClientRect(); return {left:r.left, top:r.top, right:r.right, bottom:r.bottom}; };
+      return {inFooter:element.parentElement === footer, first:footer.firstElementChild === element, status:rect(element), board:rect(board), grid:rect(board.querySelector('.sx-grid')), firstCard:rect(board.querySelector('.sx-next')), width:element.clientWidth, scrollWidth:element.scrollWidth, height:element.clientHeight, scrollHeight:element.scrollHeight};
+    });
+    assert.ok(placement.inFooter && placement.first, 'The complete source status must be the first item in the board footer');
+    assert.ok(Math.abs(placement.status.left - placement.firstCard.left) <= 2, 'Source status must align with the bottom-left content edge: ' + JSON.stringify(placement));
+    assert.ok(placement.status.top >= placement.grid.bottom - 1 && placement.status.bottom <= placement.board.bottom, 'Source status must stay below the content and inside the board: ' + JSON.stringify(placement));
+    assert.ok(placement.scrollWidth <= placement.width + 1 && placement.scrollHeight <= placement.height + 1, 'The source status and timestamp must remain fully readable: ' + JSON.stringify(placement));
+  };
+  const assertStableClock = async () => {
+    const cases = [
+      {at:Date.parse('2026-11-20T10:11:11Z'), expected:'11:11:11'},
+      ...Array.from({length:60}, (_, second) => ({at:Date.parse('2026-11-20T12:50:00Z') + second * 1000, expected:'13:50:' + String(second).padStart(2, '0')})),
+      {at:Date.parse('2026-11-20T12:51:00Z'), expected:'13:51:00'},
+      {at:Date.parse('2026-11-20T19:00:00Z'), expected:'20:00:00'},
+      {at:Date.parse('2026-11-20T22:59:59Z'), expected:'23:59:59'},
+      {at:Date.parse('2026-11-20T23:00:00Z'), expected:'00:00:00'},
+      {at:Date.parse('2026-03-29T00:59:59Z'), expected:'01:59:59'},
+      {at:Date.parse('2026-03-29T01:00:00Z'), expected:'03:00:00'},
+      {at:Date.parse('2026-10-25T00:59:59Z'), expected:'02:59:59'},
+      {at:Date.parse('2026-10-25T01:00:00Z'), expected:'02:00:00'}
+    ];
+    // Traverse clock values while the initial native requests remain pending,
+    // then restore time before delivering fixtures. This isolates layout and
+    // Vienna formatting from network polling during the large DST date jumps.
+    const measurements = await page.evaluate(cases => {
+      const originalNow = window.testNow, clock = document.querySelector('#sxClock');
+      const rect = element => { const r = element.getBoundingClientRect(); return {left:r.left, top:r.top, width:r.width, height:r.height}; };
+      try {
+        return cases.map(test => {
+          window.testNow = test.at; document.dispatchEvent(new Event('visibilitychange'));
+          const glyphs = [], walker = document.createTreeWalker(clock, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            for (let offset = 0; offset < node.textContent.length; offset++) {
+              const character = node.textContent[offset]; if (!/[0-9:]/.test(character)) continue;
+              const range = document.createRange(); range.setStart(node, offset); range.setEnd(node, offset + 1);
+              const r = range.getBoundingClientRect();
+              if (r.width && r.height) glyphs.push({character, centerX:r.left + r.width / 2, centerY:r.top + r.height / 2});
+            }
+          }
+          return {expected:test.expected, value:clock.textContent, dateTime:clock.dateTime, accessible:clock.getAttribute('aria-label'), clock:rect(clock), header:rect(clock.parentElement), glyphs, slots:Array.from(clock.querySelectorAll('.sx-clock-character'), rect)};
+        });
+      } finally {
+        window.testNow = originalNow; document.dispatchEvent(new Event('visibilitychange'));
+      }
+    }, cases);
+    const first = measurements[0];
+    const equalPosition = (actual, expected, context) => {
+      for (const [key, value] of Object.entries(expected)) assert.ok(Math.abs(actual[key] - value) <= 0.25, context + ': ' + key + ' moved from ' + value + ' to ' + actual[key]);
+    };
+    for (const result of measurements) {
+      assert.equal(result.value, result.expected, 'The running clock must keep correct Vienna time across date and DST changes');
+      assert.equal(result.glyphs.length, 8, 'All eight clock characters must be visible');
+      equalPosition(result.clock, first.clock, result.expected + ' clock bounds');
+      equalPosition(result.header, first.header, result.expected + ' clock header bounds');
+      result.glyphs.forEach((glyph, position) => equalPosition({centerX:glyph.centerX, centerY:glyph.centerY}, {centerX:first.glyphs[position].centerX, centerY:first.glyphs[position].centerY}, result.expected + ' character ' + position));
+    }
+    // Glyph centers above also cover the old single text-node clock, which
+    // shifts in Oswald despite font-variant-numeric: tabular-nums. Fixed-cell
+    // boxes below independently verify that each digit and colon stays put.
+    for (const [index, result] of measurements.entries()) {
+      assert.equal(result.slots.length, 8);
+      result.slots.forEach((slot, position) => equalPosition(slot, first.slots[position], result.expected + ' slot ' + position));
+      assert.equal(result.dateTime, new Date(cases[index].at).toISOString());
+      assert.match(result.accessible, new RegExp(result.expected));
+    }
+  };
 
   await page.locator('[data-action=data]').click();
   await page.waitForFunction(() => document.querySelector('#spacexBoard').open);
   assert.equal(await page.evaluate(() => testSent.filter(message => message.type === 'menu' && message.action === 'data').length), 0, '05 must not launch the old Explorer action');
   assert.equal(await page.evaluate(() => testSent.filter(message => message.type === 'spacexLaunches').length), 1, 'Opening must not duplicate launch requests');
+  await assertStableClock();
   await launchReply({launches}); await telemetryReply();
+  await assertFooterStatus('fresh', /Startplanung aktuell.*20\.11\.2026, 21:00.*Wien/);
   assert.equal(await page.locator('#sxCalendar button').count(), 10);
   assert.equal(await page.locator('#sxNextName').textContent(), launches[0].name);
   assert.match(await page.locator('#sxNextTime').textContent(), /21:30.*Wien/);
@@ -81,10 +157,19 @@ const launches = Array.from({length: 10}, (_, i) => ({
   const launchImage = await page.locator('#sxLaunchImage').evaluate(image => ({source:image.currentSrc, width:image.naturalWidth, height:image.naturalHeight}));
   assert.ok(launchImage.source.startsWith('https://panda.local/Web/') && launchImage.width > 0 && launchImage.height > 0, 'Launch artwork must load from packaged local assets');
   assert.match(await page.locator('#sxLaunchImage').locator('..').textContent(), /Archivbild/);
+  const approvedTitlePath = path.join(base, 'Web/spacex-title-approved.png');
+  assert.equal(createHash('sha256').update(fs.readFileSync(approvedTitlePath)).digest('hex'), 'bbc4c4e2656a31c20a6b185a014c6c5c0e46c0ed68656e7497d30510c2149726', 'The packaged title must preserve the exact approved image');
+  await page.locator('#sxTitleImage').evaluate(image => image.decode());
+  const titleImage = await page.locator('#sxTitleImage').evaluate(image => ({source:image.currentSrc, width:image.naturalWidth, height:image.naturalHeight}));
+  assert.ok(titleImage.source === 'https://panda.local/Web/spacex-title-approved.png' && titleImage.width > 0 && titleImage.height > 0, 'Approved title must decode from the packaged local asset');
+  assert.match(await page.locator('#sxTitle').textContent(), /SPACEX.*MISSION CONTROL/);
   assert.deepEqual(await dashboardStyle(), dashboardBeforeBoard, 'SpaceX styling must not change the main dashboard or solar system');
   assert.equal(await page.locator('#sxAltitude').textContent(), '—');
   assert.equal(await page.locator('#sxMissionTime').textContent(), '—');
   assert.match(await page.locator('#sxTelemetryNote').textContent(), /keine aktive Starship-Telemetrie/);
+  await page.evaluate(now => { window.testNow = now; document.dispatchEvent(new Event('visibilitychange')); }, initialNow - 1000);
+  await page.screenshot({path:path.join(qa, 'spacex-board-clock-transition-1280x720.png')});
+  await page.evaluate(now => { window.testNow = now; document.dispatchEvent(new Event('visibilitychange')); }, initialNow);
   await page.screenshot({path:path.join(qa, 'spacex-board-1280x720.png')});
   await advance(16_000);
   await telemetryReply({vehicles:[],error:'SpaceX-Telemetrie nicht erreichbar',stale:true});
@@ -110,6 +195,14 @@ const launches = Array.from({length: 10}, (_, i) => ({
     const layout = await page.locator('#spacexBoard').evaluate(element => { const r = element.getBoundingClientRect(); return {left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:element.clientWidth, scroll:element.scrollWidth}; });
     assert.ok(layout.left >= 0 && layout.top >= 0 && layout.right <= width + 1 && layout.bottom <= height + 1, JSON.stringify(layout));
     assert.ok(layout.scroll <= layout.width + 1, 'Board must not overflow horizontally: ' + JSON.stringify(layout));
+    await assertFooterStatus('fresh', /Startplanung aktuell.*20\.11\.2026, 21:00.*Wien/);
+    const titleLayout = await page.locator('.sx-title-art').evaluate(element => {
+      const rect = target => { const r = target.getBoundingClientRect(); return {left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height}; };
+      const header = element.closest('.sx-header'), clock = header.querySelector('.sx-header-time');
+      return {art:rect(element), header:rect(header), close:rect(header.querySelector('#sxClose')), clock:getComputedStyle(clock).display === 'none' ? null : rect(clock)};
+    });
+    assert.ok(titleLayout.art.width > 200 && titleLayout.art.height >= 30, 'Approved title must have readable display space: ' + JSON.stringify(titleLayout));
+    assert.ok(titleLayout.art.left >= titleLayout.header.left && titleLayout.art.top >= titleLayout.header.top && titleLayout.art.bottom <= titleLayout.header.bottom && titleLayout.art.right <= (titleLayout.clock?.left ?? titleLayout.close.left), 'Title viewport must fit the header without covering clock or return button: ' + JSON.stringify(titleLayout));
     if (width === 1280) {
       const calendar = await page.locator('#sxCalendar').evaluate(element => ({height:element.clientHeight, scroll:element.scrollHeight}));
       assert.ok(calendar.scroll <= calendar.height + 2, 'All ten calendar rows should fit at 1280×720: ' + JSON.stringify(calendar));
@@ -158,10 +251,13 @@ const launches = Array.from({length: 10}, (_, i) => ({
 
   await refresh({launches, fetchedAt:'2026-11-19T20:00:00Z', stale:true});
   await assertCountdownState('stale', '—');
+  await assertFooterStatus('stale', /Startplanung veraltet.*19\.11\.2026, 21:00.*Wien/);
   assert.equal(await page.locator('#sxCalendar button').count(), 10, 'Stale cached missions stay inspectable');
   await refresh({launches:[], error:'Quelle offline', stale:true});
   assert.equal(await page.locator('#sxCalendar button').count(), 10, 'Transient failure preserves previous missions');
   assert.match(await page.locator('#sxDataStatus').textContent(), /Quelle offline/);
+  await assertFooterStatus('error', /Quelle offline.*Gespeicherter Stand:.*19\.11\.2026, 21:00.*Wien/);
+  await page.screenshot({path:path.join(qa, 'spacex-board-footer-error-1280x720.png')});
   await refresh({launches:[{...launches[0], status:{id:5,name:'On Hold'}}]});
   await assertCountdownState('hold', 'HOLD');
   await refresh({launches:[{...launches[0], precision:'day'}]});
@@ -192,7 +288,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   const requestsAtClose = await page.evaluate(() => testSent.filter(message => ['spacexLaunches','spacexTelemetry'].includes(message.type)).length); await advance(600_000);
   assert.equal(await page.evaluate(() => testSent.filter(message => ['spacexLaunches','spacexTelemetry'].includes(message.type)).length), requestsAtClose, 'Hidden board must not poll');
   assert.deepEqual(errors, [], 'No runtime JavaScript errors');
-  await browser.close(); console.log('PASS SpaceX board: native navigation, packaged artwork, readable 10 Vienna launches, four-field countdown and day rollover, scoped styling, selection, safe streams, Starship freshness/nulls, no invented liftoff, stale/offline/HOLD/TBD, four layouts, keyboard return');
+  await browser.close(); console.log('PASS SpaceX board: native navigation, stable clock glyphs and slots across a full minute/hour/midnight/DST, exact approved packaged title, bottom-left fresh/stale/offline source status, packaged artwork, readable 10 Vienna launches, four-field countdown and day rollover, scoped styling, selection, safe streams, Starship freshness/nulls, no invented liftoff, four layouts, keyboard return');
 })().catch(async error => {
   console.error(error);
   try { if (page && !page.isClosed()) await page.screenshot({path:path.join(qa, 'spacex-board-failure.png')}); } catch {}

@@ -12,6 +12,12 @@ Spätere Installer aktualisieren denselben Ordner. Persönliche Daten bleiben un
 Microsoft Edge WebView2 Runtime wird benötigt. Falls sie fehlt, die offizielle
 Runtime installieren: https://developer.microsoft.com/microsoft-edge/webview2/
 
+## Update 0.6.17
+
+**SpaceX-Board mit ruhiger Uhr und freigegebenem Schriftzug:** Die Wiener Uhr erhält feste Zeichenpositionen, damit unterschiedlich breite Ziffern keine sichtbare Bewegung auslösen. Der ausdrücklich freigegebene Schriftzug „SPACEX / MISSION CONTROL“ wird als unveränderte lokale Bilddatei verwendet. Die vollständige Statuszeile mit Datenstand steht unten links im Board. [Bedienung und Prüfungen](docs/release-0.6.17.md).
+
+Update über **UPDATES SUCHEN → 77852 · UPDATE LADEN** und die bisherige Installationsbestätigung.
+
 ## Update 0.6.16
 
 **SpaceX-Board im freigegebenen LCARS-Stil:** größere Schrift, vier Countdown-Felder, ein gekennzeichnetes NASA-Archivmotiv und markante orange/violette Rundrahmen. Die Missionsdetails ergänzen den nächsten Start ohne doppelte Fakten. Ausschließlich das SpaceX-Board wird gestalterisch überarbeitet. [Bedienung und Prüfungen](docs/release-0.6.16.md).
@@ -32,7 +38,7 @@ Settings bietet Browserlinks zu Google Fotos, Outlook-Kalender und Facebook. Die
 
 GitHub Actions prüft Kernfunktionen und Zoom und erstellt Windows-x64-App,
 Installer, portable ZIP und SHA-256-Prüfsummen. Für den beauftragten Abschluss von
-**0.6.16** veröffentlicht der Workflow die noch nicht veröffentlichte Version nach
+**0.6.17** veröffentlicht der Workflow die noch nicht veröffentlichte Version nach
 einem Push auf main erst nach erfolgreicher Windows-, Oberflächen- und Upgrade-
 Abnahme. Der Release-Tag zeigt auf genau diesen geprüften Commit. Bereits
 veröffentlichte Versionen werden nicht überschrieben; unvollständige Releases

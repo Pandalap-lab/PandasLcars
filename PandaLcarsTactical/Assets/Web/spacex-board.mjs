@@ -4,6 +4,8 @@ import {formatLaunchTime, safeStreamUrl, viennaLaunchTime} from './spacex-missio
 // treated as a measured liftoff; telemetry requires its own fresh source sample.
 const FRESH_MS = 15 * 60_000, REFRESH_MS = 5 * 60_000, TELEMETRY_MS = 30_000;
 const bridge = window.chrome?.webview;
+const clockFormatter = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+const clockSlots = Array.from('00:00:00', (character, index) => `<span class="sx-clock-character${character === ':' ? ' sx-clock-separator' : ''}" data-position="${index}" aria-hidden="true">${character}</span>`).join('');
 const dialog = document.createElement('dialog');
 dialog.id = 'spacexBoard';
 dialog.setAttribute('aria-labelledby', 'sxTitle');
@@ -12,11 +14,11 @@ dialog.innerHTML = `
   <div class="sx-shell">
     <header class="sx-header">
       <div class="sx-section-number" aria-hidden="true">05</div>
-      <div class="sx-heading"><p id="sxSubtitle">PANDAs LCARS · DATENZENTRALE</p><h1 id="sxTitle">SPACEX <span>/ MISSION CONTROL</span></h1></div>
-      <div class="sx-header-time"><span>WIEN · EUROPE/VIENNA</span><time id="sxClock">—</time></div>
+      <div class="sx-heading"><p id="sxSubtitle" class="sx-sr-only">PANDAs LCARS · DATENZENTRALE</p><h1 id="sxTitle"><span class="sx-sr-only">SPACEX / MISSION CONTROL</span><span class="sx-title-art" aria-hidden="true"><img id="sxTitleImage" src="spacex-title-approved.png" alt=""></span></h1></div>
+      <div class="sx-header-time"><span>WIEN · EUROPE/VIENNA</span><time id="sxClock" aria-label="00:00:00">${clockSlots}</time></div>
       <button id="sxClose" class="sx-close" type="button" aria-label="SpaceX schließen und zum Dashboard zurückkehren">ZURÜCK <span aria-hidden="true">↗</span></button>
     </header>
-    <div class="sx-toolbar"><p id="sxDataStatus" role="status">Startdaten werden geladen …</p><button id="sxRefresh" type="button">AKTUALISIEREN <span aria-hidden="true">↻</span></button></div>
+    <div class="sx-toolbar"><button id="sxRefresh" type="button">AKTUALISIEREN <span aria-hidden="true">↻</span></button></div>
     <div class="sx-grid">
       <section class="sx-card sx-next" aria-labelledby="sxNextHeading">
         <h2 id="sxNextHeading"><span>NÄCHSTER RAKETENSTART</span><span class="sx-heading-end" aria-hidden="true">01</span></h2>
@@ -56,11 +58,12 @@ dialog.innerHTML = `
         <div class="sx-transmission-body"><p id="sxStreamNote">Für diese Mission ist noch keine Übertragung hinterlegt.</p><button id="sxStream" type="button" disabled><span class="sx-play" aria-hidden="true">▶</span> MISSION-STREAM ÖFFNEN <span aria-hidden="true">↗</span></button><p class="sx-note">Übertragung im Browser. Starship-Messwerte stehen separat im Telemetriefeld.</p></div>
       </section>
     </div>
-    <footer class="sx-footer"><span>SPACEX · MISSION CONTROL</span><span id="sxFooterStatus">DATENQUELLE VERBINDEN</span><button id="sxSource" type="button">The Space Devs · Launch Library 2 ↗</button></footer>
+    <footer class="sx-footer"><p id="sxDataStatus" role="status">Startdaten werden geladen …</p><span id="sxFooterStatus" class="sx-sr-only">DATENQUELLE VERBINDEN</span><button id="sxSource" type="button">The Space Devs · Launch Library 2 ↗</button></footer>
     <p id="sxAnnouncement" class="sx-sr-only" aria-live="polite" aria-atomic="true"></p>
   </div>`;
 document.body.append(dialog);
 const $ = id => dialog.querySelector('#' + id);
+const clockCharacters = Array.from($('sxClock').children);
 let launches = [], recentLaunches = [], selectedId = null, fetchedAt = 0, sourceStale = true;
 let lastError = '', pendingId = null, sequence = 0, requestTimeout = null, tickTimer = null;
 let retryAt = 0, lastAttempt = 0, returnFocus = null, sample = null;
@@ -248,7 +251,13 @@ function requestRefresh() {
 
 function tick() {
   if (!dialog.open || document.hidden) return;
-  const now = Date.now(); text('sxClock', new Date(now).toLocaleTimeString('de-AT', {timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit', second: '2-digit'}));
+  const now = Date.now(), date = new Date(now), clockValue = clockFormatter.format(date);
+  // Oswald has proportional digits and no tabular-number substitution. Stable
+  // character boxes keep every position fixed without changing the LCARS font.
+  clockCharacters.forEach((character, index) => {
+    if (character.textContent !== clockValue[index]) character.textContent = clockValue[index];
+  });
+  $('sxClock').setAttribute('aria-label', clockValue); $('sxClock').dateTime = date.toISOString();
   renderCountdown(); renderStatus(); renderTelemetry();
   if (!pendingId && now - lastAttempt >= REFRESH_MS && now >= retryAt) requestRefresh();
   if (!telemetryPendingId && now - telemetryAttempt >= 15_000 && now >= telemetryRetryAt) requestTelemetry();

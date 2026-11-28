@@ -1,7 +1,7 @@
 name: SpaceX design preview
 on:
   push:
-    branches: ['feature/0.6.16-spacex-design']
+    branches: ['feature/0.6.17-spacex-refinement']
   workflow_dispatch:
 permissions:
   contents: read
