@@ -75,8 +75,38 @@ const epMotion=new PandaEarthMotion();let epAuroraData=null,epAuroraLayer=null,e
 let epInfoTimer=null;
 function pauseEp(){epMotion.resumeAt=performance.now()+3000;epMotion.last=null;}
 function closeEpInfo(){clearTimeout(epInfoTimer);epInfoTimer=null;$('epInfo').hidden=true;}
-function showEpInfo(item){if(!item)return closeEpInfo();closeEpInfo();const e=item.event;if(item.kind==='quake')text('epInfo','ERDBEBEN · M '+number.format(e.mag)+'\n'+e.place+'\nTiefe '+(Number.isFinite(e.depth)?number.format(e.depth)+' km':'unbekannt')+' · '+dateFormat.format(e.time)+' Wien\nQuelle: '+(e.source||'USGS'));else if(item.kind==='volcano')text('epInfo','VULKAN · '+e.name+'\n'+e.level+' / '+e.color+'\n'+(Number.isFinite(e.time)?dateFormat.format(e.time)+' Wien':'Alarmzeit unbekannt')+'\nQuelle: USGS · USA');else return;$('epInfo').hidden=false;pauseEp();epInfoTimer=setTimeout(closeEpInfo,10000);}
-function installEpInteraction(){const c=epViewer.scene.canvas;const handler=new Cesium.ScreenSpaceEventHandler(c);handler.setInputAction(evt=>{const picked=epViewer.scene.pick(evt.position);showEpInfo(picked?.id);},Cesium.ScreenSpaceEventType.LEFT_CLICK);c.addEventListener('pointerdown',()=>{stopEpZoom();epMotion.holding=true;pauseEp();closeEpInfo();},{passive:true});c.addEventListener('wheel',event=>{event.preventDefault();if(!Number.isFinite(event.deltaY))return;beginEpZoom(PandaZoom.target(epViewer.camera.positionCartographic.height,epZoomTarget,event.deltaY,event.deltaMode));},{passive:false});const release=()=>{if(epMotion.holding){epMotion.holding=false;pauseEp();}};window.addEventListener('pointerup',release,{passive:true});window.addEventListener('pointercancel',release);c.addEventListener('lostpointercapture',release);window.addEventListener('blur',release);for(const id of ['epZoomIn','epZoomOut','epCenter','epVienna'])$(id).addEventListener('click',()=>{closeEpInfo();pauseEp();});}
+
+// At world scale separate source events can share the same screen pixels.
+// Select nearest visible marker, and expose all neighboring hits as choices.
+function epPickItems(position){
+ const scene=epViewer.scene,ellipsoid=scene.globe.ellipsoid,occluder=new Cesium.EllipsoidalOccluder(ellipsoid,epViewer.camera.positionWC);
+ const hits=[];const direct=scene.pick(position)?.id;
+ for(let i=0;i<(epMarkers?.length||0);i++){
+  const marker=epMarkers.get(i),id=marker.id;if(!marker.show||!id?.event||!occluder.isPointVisible(marker.position))continue;
+  const point=Cesium.SceneTransforms.worldToWindowCoordinates(scene,marker.position);if(!point)continue;
+  const distance=Math.hypot(point.x-position.x,point.y-position.y);
+  if(distance<=Math.max(5,marker.pixelSize/2+marker.outlineWidth+3))hits.push({id,distance});
+ }
+ if(direct?.event&&!hits.some(x=>x.id===direct))hits.push({id:direct,distance:0});
+ return hits.sort((a,b)=>a.distance-b.distance).slice(0,12).map(x=>x.id);
+}
+function showEpInfo(item,alternatives=[item]){
+ if(!item)return closeEpInfo();closeEpInfo();const e=item.event,panel=$('epInfo'),detail=document.createElement('div');detail.id='epInfoDetail';
+ if(item.kind==='quake')detail.textContent='ERDBEBEN · M '+number.format(e.mag)+'\n'+e.place+'\nTiefe '+(Number.isFinite(e.depth)?number.format(e.depth)+' km':'unbekannt')+' · '+dateFormat.format(e.time)+' Wien\nQuelle: '+(e.source||'USGS');
+ else if(item.kind==='volcano')detail.textContent='VULKAN · '+e.name+'\n'+e.level+' / '+e.color+'\n'+(Number.isFinite(e.time)?dateFormat.format(e.time)+' Wien':'Alarmzeit unbekannt')+'\nQuelle: USGS · USA';else return;
+ panel.replaceChildren(detail);
+ if(alternatives.length>1){
+  const choices=document.createElement('div');choices.className='ep-info-choices';const heading=document.createElement('small');heading.textContent=alternatives.length+' nahe Marker · Ereignis wählen';choices.append(heading);
+  for(const choice of alternatives){
+   const button=document.createElement('button');button.type='button';button.className='ep-info-choice';button.setAttribute('aria-pressed',String(choice===item));
+   button.textContent=choice.kind==='quake'?'M '+number.format(choice.event.mag)+' · '+choice.event.place:choice.event.name;
+   button.onclick=()=>showEpInfo(choice,alternatives);choices.append(button);
+  }
+  panel.append(choices);
+ }
+ panel.hidden=false;pauseEp();epInfoTimer=setTimeout(closeEpInfo,10000);
+}
+function installEpInteraction(){const c=epViewer.scene.canvas;const handler=new Cesium.ScreenSpaceEventHandler(c);handler.setInputAction(evt=>{const choices=epPickItems(evt.position);showEpInfo(choices[0],choices);},Cesium.ScreenSpaceEventType.LEFT_CLICK);c.addEventListener('pointerdown',()=>{stopEpZoom();epMotion.holding=true;pauseEp();closeEpInfo();},{passive:true});c.addEventListener('wheel',event=>{event.preventDefault();if(!Number.isFinite(event.deltaY))return;beginEpZoom(PandaZoom.target(epViewer.camera.positionCartographic.height,epZoomTarget,event.deltaY,event.deltaMode));},{passive:false});const release=()=>{if(epMotion.holding){epMotion.holding=false;pauseEp();}};window.addEventListener('pointerup',release,{passive:true});window.addEventListener('pointercancel',release);c.addEventListener('lostpointercapture',release);window.addEventListener('blur',release);for(const id of ['epZoomIn','epZoomOut','epCenter','epVienna'])$(id).addEventListener('click',()=>{closeEpInfo();pauseEp();});}
 function rotationState(){if(!epMotion.enabled)return 'off';if(!epViewer||epLoading||selected!=='earth-pulse'||document.hidden||epMotion.holding||epZoomTarget!==null||!$('epInfo').hidden||performance.now()<epMotion.resumeAt)return 'paused';if(epViewer.camera.positionCartographic.height<=2600000)return 'near';return 'rotating';}
 let lastRotationState='';setInterval(()=>{const state=rotationState();if(state!==lastRotationState){lastRotationState=state;text('epRotate',state==='off'?'DREHUNG AUS':state==='rotating'?'DREHUNG AN':'DREHUNG PAUSE');$('epRotate').title=state==='near'?'Automatik bei Nahzoom pausiert; herauszoomen oder CENTER':state==='paused'?'Automatische Fortsetzung nach Bedienpause':'Automatische Rotation ein/aus';}const angle=epMotion.step(performance.now(),state==='rotating');if(angle&&epViewer){epViewer.camera.rotate(Cesium.Cartesian3.UNIT_Z,angle);epViewer.scene.requestRender();}},33);
 $('epRotate').onclick=()=>{epMotion.enabled=!epMotion.enabled;epMotion.resumeAt=0;epMotion.last=null;$('epRotate').setAttribute('aria-pressed',String(epMotion.enabled));};

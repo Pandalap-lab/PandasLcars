@@ -41,3 +41,5 @@
 /* 0.6.20: independent APOD source in the lower-left Mission Control tile. */
 #moduleMini #sxApodOpen{font-size:10px;min-height:18px;padding:2px 6px;flex-shrink:0;margin-bottom:3px}#moduleMini.sx-mini #moduleMiniImg{flex:1 1 0;min-height:30px;max-height:65%;max-width:92%;object-fit:contain}#moduleMini.sx-mini #moduleMiniText{flex-shrink:0;line-clamp:3;-webkit-line-clamp:3}
 #epMapScale{position:absolute;bottom:18px;left:8px;max-width:70%;background:#000c;border-radius:4px;padding:4px 6px;font-size:11px;color:#9dccff;pointer-events:none;margin:0}.ep-info{bottom:48px}
+
+.ep-info-choices{display:grid;gap:3px;margin-top:6px;max-height:126px;overflow:auto;pointer-events:auto}.ep-info-choices small{color:#ffad43}.ep-info-choice{pointer-events:auto;text-align:left;line-height:1.2;min-height:22px;font-size:11px;white-space:normal;color:#9dccff}.ep-info-choice[aria-pressed=true]{border-color:#ffad43;color:#ffcc84}
