@@ -26,7 +26,7 @@ public sealed class GeoSphereService(HttpClient http, Func<DateTimeOffset>? cloc
             {
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);timeout.CancelAfter(TimeSpan.FromSeconds(12));
                 using var request=new HttpRequestMessage(HttpMethod.Get,QueryUrl(start,end));
-                request.Headers.UserAgent.ParseAdd("PandasLcars/0.6.19 (+https://github.com/Pandalap-lab/PandasLcars)");
+                request.Headers.UserAgent.ParseAdd("PandasLcars/0.6.20 (+https://github.com/Pandalap-lab/PandasLcars)");
                 request.Headers.Accept.ParseAdd("text/plain");
                 using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
                 if(response.StatusCode==HttpStatusCode.NoContent) return cached=new("",now(),start,end,null);

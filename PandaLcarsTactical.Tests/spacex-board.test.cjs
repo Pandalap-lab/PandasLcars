@@ -21,10 +21,12 @@ const launches = Array.from({length: 10}, (_, i) => ({
   browser = await chromium.launch({headless: true, ...(process.platform === 'win32' ? {channel: 'msedge'} : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   page = await browser.newPage({viewport: {width: 1280, height: 720}}); const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  let apodMode='image', apodDate='2026-11-20', missionDown=false;
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if(url.hostname==='science.nasa.gov')return route.fulfill({json:[{date:'2026-11-20',title:'Test Astronomy Picture',media_type:'image',hdurl:apodUrl,permalink:apodSource,credit:'<a href="https://example.com">Test NASA Credit</a>',copyright:'Test Photographer'}],headers:{'Access-Control-Allow-Origin':'*'}});
-    if(url.hostname==='assets.science.nasa.gov')return route.fulfill({body:fs.readFileSync(path.join(base,'Web/spacex-launch.jpg')),contentType:'image/jpeg'});
+    if(url.hostname==='science.nasa.gov'){if(apodMode==='offline')return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'*'},body:''});return route.fulfill({json:[{date:apodDate,title:'Test Astronomy Picture',media_type:apodMode,hdurl:apodMode==='image'?apodUrl:null,permalink:apodSource,credit:'<a href="https://example.com">Test NASA Credit</a>',copyright:'Test Photographer'}],headers:{'Access-Control-Allow-Origin':'*'}});}
+    if(url.hostname==='thespacedevs-prod.nyc3.digitaloceanspaces.com'){if(missionDown)return route.fulfill({status:503,body:''});return route.fulfill({body:fs.readFileSync(path.join(base,'Web/spacex-launch.jpg')),contentType:'image/jpeg'});}
+    if(url.hostname==='assets.science.nasa.gov')return route.fulfill({body:fs.readFileSync(path.join(base,'Web/earth-pulse-day.jpg')),contentType:'image/jpeg'});
     if (url.hostname !== 'panda.local') return route.abort();
     const file = path.join(base, decodeURIComponent(url.pathname).replace(/^\//, ''));
     if (!fs.existsSync(file)) return route.fulfill({status: 404, body: ''});
@@ -157,12 +159,13 @@ const launches = Array.from({length: 10}, (_, i) => ({
   assert.equal(await page.locator('#sxSelectedSummary').isVisible(), false, 'NEXT mission facts are not repeated in the detail card');
   assert.equal(await page.locator('#sxSelectedExtraFacts').isVisible(), false);
   assert.equal(await page.locator('#sxSelectedStatus').isVisible(), true);
-  await page.waitForFunction(url=>document.querySelector('#sxLaunchImage').src===url,apodUrl);
-  await page.locator('#sxLaunchImage').evaluate(image => image.decode());
-  const launchImage = await page.locator('#sxLaunchImage').evaluate(image => ({source:image.currentSrc, width:image.naturalWidth, height:image.naturalHeight}));
-  assert.ok(launchImage.source===apodUrl && launchImage.width > 0 && launchImage.height > 0, 'NASA APOD must load from official image URL');
-  assert.match(await page.locator('#sxLaunchImage').locator('..').textContent(), /Test Astronomy Picture/);
-  assert.match(await page.locator('.sx-image-credit').textContent(),/Test NASA Credit/);
+  await page.waitForFunction(url=>document.querySelector('#moduleMiniImg').src===url,apodUrl);
+  await page.locator('#moduleMiniImg').evaluate(image => image.decode());
+  const apodImage = await page.locator('#moduleMiniImg').evaluate(image => ({source:image.currentSrc, width:image.naturalWidth, height:image.naturalHeight, panel:image.parentElement.id}));
+  assert.ok(apodImage.source===apodUrl && apodImage.width>0 && apodImage.height>0 && apodImage.panel==='moduleMini','NASA APOD in the lower-left Mission Control tile only');
+  assert.match(await page.locator('#moduleMiniText').textContent(), /Test Astronomy Picture.*Test NASA Credit/);
+  assert.match(await page.locator('#sxImageKind').textContent(),/Archivbild/);
+  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),'spacex-launch.jpg');
   await page.locator('#sxApodOpen').click();assert.equal(await page.evaluate(()=>testSent.filter(m=>m.type==='spacexOpenLink').at(-1).url),apodSource);
   const approvedTitlePath = path.join(base, 'Web/spacex-title-approved.png');
   assert.equal(createHash('sha256').update(fs.readFileSync(approvedTitlePath)).digest('hex'), 'bbc4c4e2656a31c20a6b185a014c6c5c0e46c0ed68656e7497d30510c2149726', 'The packaged title must preserve the exact approved image');
@@ -185,8 +188,10 @@ const launches = Array.from({length: 10}, (_, i) => ({
   assert.match(await page.locator('#sxTelemetryNote').textContent(), /nicht erreichbar/);
   await page.locator('#sxCalendar button').nth(1).click();
   assert.equal(await page.locator('#sxSelectedName').textContent(), launches[1].name);
-  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),apodUrl);
-  assert.match(await page.locator('.sx-image-credit').textContent(),/Test NASA Credit/);
+  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),launches[1].imageUrl);
+  await page.locator('#sxLaunchImage').evaluate(image=>image.decode());
+  assert.match(await page.locator('.sx-image-credit').textContent(),/Test-Bildnachweis/);
+  assert.equal(await page.locator('#moduleMiniImg').getAttribute('src'),apodUrl,'Selecting mission changes the mission picture only');
   assert.equal(await page.locator('#sxNextName').textContent(), launches[0].name, 'Selecting another launch must not replace NEXT');
   assert.equal(await page.locator('#sxSelectedSummary').isVisible(), true);
   assert.equal(await page.locator('#sxSelectedExtraFacts').isVisible(), true);
@@ -196,6 +201,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   await page.evaluate(() => testReply({type:'spacexLinkResult', opened:false, message:'Test: Browser nicht erreichbar'}));
   assert.match(await page.locator('#sxStreamNote').textContent(), /Browser nicht erreichbar/);
   await page.locator('#sxCalendar button').nth(2).click(); assert.equal(await page.locator('#sxStream').isDisabled(), true, 'Unsafe stream URL must not open');
+  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),'spacex-launch.jpg');assert.match(await page.locator('#sxImageKind').textContent(),/Archivbild/);
   await page.locator('#sxSource').click(); assert.equal(await page.evaluate(() => testSent.at(-1).url), 'https://thespacedevs.com/llapi');
   await page.locator('#sxCalendar button').first().click();
 
@@ -291,6 +297,10 @@ const launches = Array.from({length: 10}, (_, i) => ({
   await refresh({launches:[]}); assert.equal(await page.locator('#sxCalendar button').count(), 0); assert.equal(await page.locator('#sxCalendarEmpty').isVisible(), true);
   await refresh({launches:[], error:'HTTP 429 · später erneut versuchen', retryAt:'2026-11-20T21:00:00Z', stale:true});
   await assertCountdownState('empty', '—');
+  // APOD video and outage affect only the independent mini tile.
+  apodMode='video';apodDate='2026-11-21';await advance(86400000);await page.waitForFunction(()=>document.querySelector('#moduleMiniText').textContent.includes('Video in Quelle'));assert.equal(await page.locator('#moduleMiniImg').getAttribute('src'),'spacex-launch.jpg');
+  apodMode='offline';await advance(86400000);await page.waitForFunction(()=>document.querySelector('#moduleMiniText').textContent.includes('Abruf fehlgeschlagen'));
+  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),'spacex-launch.jpg');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#spacexBoard').evaluate(element => element.open), false);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.action), 'tactical', 'Escape returns to Tactical navigation');

@@ -1,7 +1,7 @@
 name: PandasLcars Windows
 on:
   push:
-    branches: [main, 'feature/0.6.15-spacex-roadster', 'feature/0.6.18-unified-dashboard', 'feature/0.6.19-visual-data']
+    branches: [main, 'feature/0.6.15-spacex-roadster', 'feature/0.6.18-unified-dashboard', 'feature/0.6.19-visual-data', 'feature/0.6.20-acceptance-fixes']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -147,6 +147,66 @@ jobs:
           if ((Get-FileHash $linksFile).Hash -ne $linksHash) { throw 'Uninstall removed custom links' }
           $remaining = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
           if ($remaining -and $remaining.PSObject.Properties.Name -contains 'PandasLcars') { throw 'Uninstall left autostart behind' }
+      - name: Get exact 0.6.19 test source for alternate upgrade
+        uses: actions/checkout@v4
+        with:
+          ref: a963ae659517902c87ed39ffc2ce51ccc0e5f25b
+          path: upgrade-test-019
+      - name: Build 0.6.19 test installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish upgrade-test-019/PandaLcarsTactical/PandaLcarsTactical.csproj -c Release -p:Platform=x64 -o upgrade-test-019/artifacts/app
+          if ($LASTEXITCODE -ne 0) { throw '0.6.19 build failed' }
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /DAppVersion=0.6.19 upgrade-test-019/installer/PandasLcars.iss
+          if ($LASTEXITCODE -ne 0) { throw '0.6.19 installer failed' }
+      - name: Test upgrade from actual 0.6.19 test version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
+          $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
+          $paths = @('qa-preservation.txt','display.json','quicklaunch.json','eumetsat.key')
+          $hashes = @{}
+          foreach ($f in $paths) { $hashes[$f] = (Get-FileHash (Join-Path $dataDir $f)).Hash }
+          $previous = (Resolve-Path upgrade-test-019/artifacts/PandasLcars-Setup.exe).Path
+          $install = Start-Process -FilePath $previous -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw '0.6.19 installation failed' }
+          if ((Get-Item (Join-Path $appDir 'PandasLcars.exe')).VersionInfo.FileVersion -ne '0.6.19.0') { throw '0.6.19 version mismatch' }
+          $setup = (Resolve-Path artifacts/PandasLcars-Setup.exe).Path
+          $upgrade = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/TASKS=autostart' -WindowStyle Hidden -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw 'Upgrade from 0.6.19 failed' }
+          if ((Get-Item (Join-Path $appDir 'PandasLcars.exe')).VersionInfo.FileVersion -ne "$version.0") { throw 'Updated executable version mismatch' }
+          foreach ($f in $paths) { if ((Get-FileHash (Join-Path $dataDir $f)).Hash -ne $hashes[$f]) { throw "User data changed: $f" } }
+          $uninstall = Start-Process -FilePath (Join-Path $appDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path (Join-Path $appDir 'PandasLcars.exe'))) { throw '0.6.19 upgrade uninstall failed' }
+          foreach ($f in $paths) { if ((Get-FileHash (Join-Path $dataDir $f)).Hash -ne $hashes[$f]) { throw "Uninstall changed user data: $f" } }
+      - name: Verify exact installer integrity and report signing status
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $report = @("Version $version", "Commit ${{ github.sha }}")
+          foreach ($name in @('PandasLcars-Setup.exe','PandasLcars-Windows-x64.zip')) {
+            $hash = (Get-FileHash (Join-Path artifacts $name) -Algorithm SHA256).Hash.ToLower()
+            $expected = "$hash  $name"
+            if ((Get-Content artifacts/SHA256SUMS.txt) -notcontains $expected) { throw "Hash mismatch: $name" }
+            $report += "$expected OK"
+          }
+          foreach ($name in @('artifacts/PandasLcars-Setup.exe','artifacts/app/PandasLcars.exe')) {
+            $sig = Get-AuthenticodeSignature $name
+            if ($sig.Status -notin @('NotSigned','Valid')) { throw "Invalid signing status: $name $($sig.Status)" }
+            $report += "$name Authenticode: $($sig.Status)"
+          }
+          $report += 'Norton is not available on this runner; no endpoint-specific AV acceptance is asserted.'
+          $report | Set-Content artifacts/InstallerIntegrityReport.txt
+      - name: Preserve installer integrity evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Installer-integrity-evidence
+          path: artifacts/InstallerIntegrityReport.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: PandasLcars-Windows-x64

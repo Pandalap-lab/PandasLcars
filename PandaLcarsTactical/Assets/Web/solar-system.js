@@ -11,7 +11,7 @@
    <div class="roadster-heading"><svg viewBox="0 0 58 28" aria-hidden="true"><path d="M4 19v-7l11-2 9-8h17l9 10 5 3v7H4Z" fill="#f45e66"/><path d="m22 6-6 6h27l-6-6Z" fill="#bde8f3"/><circle cx="15" cy="22" r="5" fill="#131d28" stroke="#acc0d0"/><circle cx="45" cy="22" r="5" fill="#131d28" stroke="#acc0d0"/></svg><h3 id="roadsterTitle">TESLA ROADSTER</h3></div>
    <p class="roadster-model">BERECHNETE POSITION</p><p id="roadsterStatus" role="status"></p>
    <dl><div><dt>Entfernung zur Sonne</dt><dd id="roadsterSun">—</dd></div><div><dt>Entfernung zur Erde</dt><dd id="roadsterEarth">—</dd></div><div><dt>Geschwindigkeit zur Sonne</dt><dd id="roadsterSpeed">—</dd></div></dl>
-   <p id="roadsterCoordinates"></p><p class="roadster-provenance" id="roadsterSource"></p>
+   <p id="roadsterCoordinates"></p><p id="roadsterMotion"></p><p class="roadster-provenance" id="roadsterSource"></p>
   </section>`;
  const dialog=document.createElement('dialog');dialog.id='solarDialog';dialog.setAttribute('aria-label','Sonnensystem und Roadster-Details');document.body.append(dialog);
  const home=document.createComment('solar home');host.before(home);
@@ -26,14 +26,17 @@
   const source=window.PandaRoadster?.metadata,status=document.getElementById('roadsterStatus');
   if(!roadster){
    status.textContent=source?'Außerhalb der gespeicherten Ephemeride. Roadster-Position nicht verfügbar.':'Roadster-Ephemeride nicht verfügbar.';
-   ['roadsterSun','roadsterEarth','roadsterSpeed'].forEach(id=>document.getElementById(id).textContent='—');document.getElementById('roadsterCoordinates').textContent='';
+   ['roadsterSun','roadsterEarth','roadsterSpeed'].forEach(id=>document.getElementById(id).textContent='—');document.getElementById('roadsterCoordinates').textContent='';document.getElementById('roadsterMotion').textContent='';
   }else{
    status.textContent='Flugbahn aus NASA/JPL-Ephemeriden · keine Live-Telemetrie';
    const earthDistance=Math.hypot(...roadster.positionAu.map((v,i)=>v-points[2][i]));
    const distance=au=>`${au.toLocaleString('de-AT',{minimumFractionDigits:3,maximumFractionDigits:3})} AE · ${number.format(au*window.PandaRoadster.AU_KM/1e6)} Mio. km`;
    document.getElementById('roadsterSun').textContent=distance(roadster.sunDistanceAu);document.getElementById('roadsterEarth').textContent=distance(earthDistance);
    document.getElementById('roadsterSpeed').textContent=number.format(roadster.speedKmh)+' km/h';
-   document.getElementById('roadsterCoordinates').textContent='Heliozentrisch · J2000\n'+roadster.positionAu.map((v,i)=>'XYZ'[i]+' '+v.toLocaleString('de-AT',{minimumFractionDigits:4,maximumFractionDigits:4,signDisplay:'always'})+' AE').join('  ');
+   document.getElementById('roadsterCoordinates').textContent='Heliozentrisch · J2000\n'+roadster.positionAu.map((v,i)=>'XYZ'[i]+' '+v.toLocaleString('de-AT',{minimumFractionDigits:6,maximumFractionDigits:6,signDisplay:'always'})+' AE').join('  ');
+   const previous=window.PandaRoadster.at(calculated.getTime()-3600000);
+   const moved=previous?Math.hypot(...roadster.positionAu.map((v,i)=>v-previous.positionAu[i]))*window.PandaRoadster.AU_KM:null;
+   document.getElementById('roadsterMotion').textContent=(moved!==null?'Modellweg (1 h): '+number.format(moved)+' km · ':'')+'Aktualisiert '+calculated.toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna'})+' Wien; in dieser Grafik kaum sichtbare Echtzeitbewegung.';
   }
   document.getElementById('roadsterSource').textContent=source?`Quelle: NASA/JPL Horizons · Bahnlösung 11\nBahnlösung: 03.01.2025 · Abruf: ${source.retrievedOn.split('-').reverse().join('.')}\nZeitraum: 01.01.2025–01.01.2032 · offline verfügbar`:'Quelle: NASA/JPL Horizons';
  }

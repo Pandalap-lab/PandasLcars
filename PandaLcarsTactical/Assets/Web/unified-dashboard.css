@@ -37,3 +37,7 @@
 .ep-aurora-legend{position:absolute;bottom:12px;right:12px;max-width:230px;padding:5px 8px;border:1px solid #32628d;border-radius:7px;background:#000d;font-size:10px;z-index:2;color:#b8d9ff}.ep-aurora-colors{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0}.ep-aurora-colors span{text-align:center;font-size:9px;white-space:nowrap}.ep-aurora-colors i{display:block;height:8px;border-radius:2px;margin-bottom:1px}.ep-geo-events{margin:5px 0 0;padding-left:18px}.ep-geo-events li{padding:2px 0}.sx-image-credit{overflow-wrap:anywhere}.sx-launch-image figcaption button{display:block;font-size:10px;min-height:19px;padding:1px 6px;margin-top:2px}.sx-launch-image img{object-fit:contain!important;background:#000}
 
 #moduleMini:not(.ep-mini) #moduleMiniText{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:4em;font-size:11px;line-height:1.2}
+
+/* 0.6.20: independent APOD source in the lower-left Mission Control tile. */
+#moduleMini #sxApodOpen{font-size:10px;min-height:18px;padding:2px 6px;flex-shrink:0;margin-bottom:3px}#moduleMini.sx-mini #moduleMiniImg{flex:1 1 0;min-height:30px;max-height:65%;max-width:92%;object-fit:contain}#moduleMini.sx-mini #moduleMiniText{flex-shrink:0;line-clamp:3;-webkit-line-clamp:3}
+#epMapScale{position:absolute;bottom:18px;left:8px;max-width:70%;background:#000c;border-radius:4px;padding:4px 6px;font-size:11px;color:#9dccff;pointer-events:none;margin:0}.ep-info{bottom:48px}

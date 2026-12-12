@@ -29,6 +29,8 @@ const fixture='<!doctype html><html lang="de"><head><meta charset="utf-8"><link 
  assert.equal(await page.locator('#roadsterDetails').isVisible(),true);
  assert.match(await page.locator('#roadsterStatus').textContent(),/keine Live-Telemetrie/);
  assert.match(await page.locator('#roadsterSpeed').textContent(),/km\/h/);
+ assert.match(await page.locator('#roadsterMotion').textContent(),/Modellweg.*Aktualisiert/);
+ const earlier=await page.evaluate(()=>pandaSolar.state.roadster.positionAu);const label=await page.locator('#roadsterCoordinates').textContent();await page.clock.fastForward(3600000);await page.waitForFunction(point=>pandaSolar.state.roadster.positionAu.some((v,i)=>v!==point[i]),earlier);assert.notEqual(await page.locator('#roadsterCoordinates').textContent(),label,'Roadster position updates with model time');
  for(const [width,height] of [[1280,720],[1024,768],[1920,1080]]){
   await page.setViewportSize({width,height});
   const geometry=await page.evaluate(()=>{
