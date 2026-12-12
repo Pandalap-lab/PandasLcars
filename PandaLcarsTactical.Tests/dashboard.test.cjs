@@ -142,7 +142,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#lightningOpen').click();
   assert(await page.evaluate(()=>testSent.some(x=>x.type==='lightning'&&x.place.name==='Wien')));
   console.log('PASS EARTH lighting, target mode and external lightning request');
-  for(const action of ['tactical','system','maps','web','photos','calendar','desktop','power']) {
+  for(const action of ['tactical','system','maps','photos','calendar','power']) {
    await page.locator('[data-action="'+action+'"]').click();
    assert(await page.evaluate(action=>testSent.some(x=>x.type==='menu'&&x.action===action),action));
   }
@@ -150,7 +150,8 @@ const server=http.createServer((req,res)=>{
   assert(await page.locator('#spacexBoard').evaluate(e=>e.open));
   assert(await page.evaluate(()=>testSent.some(x=>x.type==='spacexLaunches')));
   assert(!(await page.evaluate(()=>testSent.some(x=>x.type==='menu'&&x.action==='data'))));
-  await page.locator('#sxClose').click();
+  await page.locator('[data-action="tactical"]').click();
+  assert(await page.locator('#spacexBoard').isHidden());
   await page.locator('#updateCheck').click();
   assert(await page.evaluate(()=>testSent.some(x=>x.type==='updateCheck')));
   await page.evaluate(()=>testMessage({type:'update',state:'available',message:'UPDATE v0.6.1 VORHANDEN'}));
