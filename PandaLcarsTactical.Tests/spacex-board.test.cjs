@@ -36,7 +36,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   await page.goto('https://panda.local/Web/index.html');
   await page.waitForFunction(() => Boolean(window.pandaSpaceX));
   await page.evaluate(() => document.fonts.ready);
-  const dashboardStyle = () => page.evaluate(() => Object.fromEntries(['.dashboard', '#solarCanvas', '#temperature'].map(selector => {
+  const dashboardStyle = () => page.evaluate(() => Object.fromEntries(['.dashboard', '.top', '.navigation'].map(selector => {
     const element = document.querySelector(selector), bounds = element.getBoundingClientRect(), style = getComputedStyle(element);
     return [selector, {width:bounds.width, height:bounds.height, font:style.font, color:style.color, background:style.backgroundColor}];
   })));
@@ -96,7 +96,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
     // then restore time before delivering fixtures. This isolates layout and
     // Vienna formatting from network polling during the large DST date jumps.
     const measurements = await page.evaluate(cases => {
-      const originalNow = window.testNow, clock = document.querySelector('#sxClock');
+      const originalNow = window.testNow, clock = document.querySelector('#clock');
       const rect = element => { const r = element.getBoundingClientRect(); return {left:r.left, top:r.top, width:r.width, height:r.height}; };
       try {
         return cases.map(test => {
@@ -111,7 +111,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
               if (r.width && r.height) glyphs.push({character, centerX:r.left + r.width / 2, centerY:r.top + r.height / 2});
             }
           }
-          return {expected:test.expected, value:clock.textContent, dateTime:clock.dateTime, accessible:clock.getAttribute('aria-label'), clock:rect(clock), header:rect(clock.parentElement), glyphs, slots:Array.from(clock.querySelectorAll('.sx-clock-character'), rect)};
+          return {expected:test.expected, value:clock.textContent, dateTime:clock.getAttribute('datetime'), accessible:clock.getAttribute('aria-label'), clock:rect(clock), header:rect(clock.parentElement), glyphs, slots:Array.from(clock.querySelectorAll('span'), rect)};
         });
       } finally {
         window.testNow = originalNow; document.dispatchEvent(new Event('visibilitychange'));
@@ -163,7 +163,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   const titleImage = await page.locator('#sxTitleImage').evaluate(image => ({source:image.currentSrc, width:image.naturalWidth, height:image.naturalHeight}));
   assert.ok(titleImage.source === 'https://panda.local/Web/spacex-title-approved.png' && titleImage.width > 0 && titleImage.height > 0, 'Approved title must decode from the packaged local asset');
   assert.match(await page.locator('#sxTitle').textContent(), /SPACEX.*MISSION CONTROL/);
-  assert.deepEqual(await dashboardStyle(), dashboardBeforeBoard, 'SpaceX styling must not change the main dashboard or solar system');
+  assert.deepEqual(await dashboardStyle(), dashboardBeforeBoard, 'SpaceX styling must not move the shared shell');
   assert.equal(await page.locator('#sxAltitude').textContent(), '—');
   assert.equal(await page.locator('#sxMissionTime').textContent(), '—');
   assert.match(await page.locator('#sxTelemetryNote').textContent(), /keine aktive Starship-Telemetrie/);
@@ -202,7 +202,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
       return {art:rect(element), header:rect(header), close:rect(header.querySelector('#sxClose')), clock:getComputedStyle(clock).display === 'none' ? null : rect(clock)};
     });
     assert.ok(titleLayout.art.width > 200 && titleLayout.art.height >= 30, 'Approved title must have readable display space: ' + JSON.stringify(titleLayout));
-    assert.ok(titleLayout.art.left >= titleLayout.header.left && titleLayout.art.top >= titleLayout.header.top && titleLayout.art.bottom <= titleLayout.header.bottom && titleLayout.art.right <= (titleLayout.clock?.left ?? titleLayout.close.left), 'Title viewport must fit the header without covering clock or return button: ' + JSON.stringify(titleLayout));
+    assert.ok(titleLayout.art.left >= titleLayout.header.left && titleLayout.art.top >= titleLayout.header.top && titleLayout.art.bottom <= titleLayout.header.bottom && titleLayout.art.right <= titleLayout.header.right, 'Title viewport must fit the header without covering clock or return button: ' + JSON.stringify(titleLayout));
     if (width === 1280) {
       const calendar = await page.locator('#sxCalendar').evaluate(element => ({height:element.clientHeight, scroll:element.scrollHeight}));
       assert.ok(calendar.scroll <= calendar.height + 2, 'All ten calendar rows should fit at 1280×720: ' + JSON.stringify(calendar));
@@ -284,7 +284,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   await assertCountdownState('empty', '—');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#spacexBoard').evaluate(element => element.open), false);
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.action), 'data', 'Closing restores navigation focus');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.action), 'tactical', 'Escape returns to Tactical navigation');
   const requestsAtClose = await page.evaluate(() => testSent.filter(message => ['spacexLaunches','spacexTelemetry'].includes(message.type)).length); await advance(600_000);
   assert.equal(await page.evaluate(() => testSent.filter(message => ['spacexLaunches','spacexTelemetry'].includes(message.type)).length), requestsAtClose, 'Hidden board must not poll');
   assert.deepEqual(errors, [], 'No runtime JavaScript errors');

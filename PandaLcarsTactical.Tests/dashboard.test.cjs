@@ -303,7 +303,10 @@ const server=http.createServer((req,res)=>{
   console.log('PASS rendered pixels: daylight survives radar and night remains dark');
 
   await page.locator('[data-action="web"]').click();
+  assert(await page.locator('#pandaIntelligence').isVisible());
+  await page.locator('#piPortal').click();
   assert(await page.evaluate(()=>testSent.some(m=>m.type==='menu'&&m.action==='web')));
+  await page.locator('[data-action="tactical"]').click();
   assert(await page.evaluate(()=>testSent.some(m=>m.type==='waterLevel')));
   await page.evaluate(()=>testMessage({type:'waterLevel',state:'error'}));
   assert((await page.locator('#waterStatus').innerText()).includes('nicht verfügbar'));

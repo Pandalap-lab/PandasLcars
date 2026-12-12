@@ -1,3 +1,7 @@
+# PandasLcars 0.6.18 – Testkandidat
+
+Gemeinsamer LCARS-Rahmen für Tactical, Intelligence, SpaceX und Earth Pulse. Earth Pulse mit USGS/NOAA; Intelligence als lokaler Arbeitsbereich ohne KI-Verbindung. Details: docs/release-0.6.18.md.
+
 # PandasLcars 0.6.17
 
 SpaceX-Uhr mit festen Zeichenpositionen gegen das Wandern unterschiedlich breiter Ziffern. Ausdrücklich freigegebener SPACEX-/MISSION-CONTROL-Schriftzug als unveränderte lokale Bilddatei integriert. Datenstatus mit Wiener Zeitstempel nach unten links verschoben. Bestehende Datenfunktionen und Update-Tasten bleiben erhalten. Details: docs/release-0.6.17.md.

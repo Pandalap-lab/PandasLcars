@@ -6,7 +6,7 @@ const FRESH_MS = 15 * 60_000, REFRESH_MS = 5 * 60_000, TELEMETRY_MS = 30_000;
 const bridge = window.chrome?.webview;
 const clockFormatter = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
 const clockSlots = Array.from('00:00:00', (character, index) => `<span class="sx-clock-character${character === ':' ? ' sx-clock-separator' : ''}" data-position="${index}" aria-hidden="true">${character}</span>`).join('');
-const dialog = document.createElement('dialog');
+const dialog = document.createElement('section');
 dialog.id = 'spacexBoard';
 dialog.setAttribute('aria-labelledby', 'sxTitle');
 dialog.setAttribute('aria-describedby', 'sxSubtitle');
@@ -15,8 +15,8 @@ dialog.innerHTML = `
     <header class="sx-header">
       <div class="sx-section-number" aria-hidden="true">05</div>
       <div class="sx-heading"><p id="sxSubtitle" class="sx-sr-only">PANDAs LCARS · DATENZENTRALE</p><h1 id="sxTitle"><span class="sx-sr-only">SPACEX / MISSION CONTROL</span><span class="sx-title-art" aria-hidden="true"><img id="sxTitleImage" src="spacex-title-approved.png" alt=""></span></h1></div>
-      <div class="sx-header-time"><span>WIEN · EUROPE/VIENNA</span><time id="sxClock" aria-label="00:00:00">${clockSlots}</time></div>
-      <button id="sxClose" class="sx-close" type="button" aria-label="SpaceX schließen und zum Dashboard zurückkehren">ZURÜCK <span aria-hidden="true">↗</span></button>
+      <div class="sx-header-time" hidden><span>WIEN · EUROPE/VIENNA</span><time id="sxClock" aria-label="00:00:00">${clockSlots}</time></div>
+      <button hidden id="sxClose" class="sx-close" type="button" aria-label="SpaceX schließen und zum Dashboard zurückkehren">ZURÜCK <span aria-hidden="true">↗</span></button>
     </header>
     <div class="sx-toolbar"><button id="sxRefresh" type="button">AKTUALISIEREN <span aria-hidden="true">↻</span></button></div>
     <div class="sx-grid">
@@ -61,7 +61,8 @@ dialog.innerHTML = `
     <footer class="sx-footer"><p id="sxDataStatus" role="status">Startdaten werden geladen …</p><span id="sxFooterStatus" class="sx-sr-only">DATENQUELLE VERBINDEN</span><button id="sxSource" type="button">The Space Devs · Launch Library 2 ↗</button></footer>
     <p id="sxAnnouncement" class="sx-sr-only" aria-live="polite" aria-atomic="true"></p>
   </div>`;
-document.body.append(dialog);
+dialog.classList.add('lcars-workspace'); dialog.hidden = true; document.querySelector('.dashboard').append(dialog);
+Object.defineProperty(dialog,'open',{get:()=>!dialog.hidden});
 const $ = id => dialog.querySelector('#' + id);
 const clockCharacters = Array.from($('sxClock').children);
 let launches = [], recentLaunches = [], selectedId = null, fetchedAt = 0, sourceStale = true;
@@ -265,18 +266,19 @@ function tick() {
 
 function openBoard() {
   if (dialog.open) return;
-  returnFocus = document.activeElement; dialog.showModal(); renderNext(); renderCalendar(); renderSelection(); tick(); requestRefresh(); requestTelemetry();
-  clearInterval(tickTimer); tickTimer = setInterval(tick, 1000); $('sxClose').focus();
+  returnFocus = document.activeElement; dialog.hidden = false; renderNext(); renderCalendar(); renderSelection(); tick(); requestRefresh(); requestTelemetry();
+  clearInterval(tickTimer); tickTimer = setInterval(tick, 1000);
 }
 
 function openLink(url) { const safe = safeStreamUrl(url); if (safe) send({type: 'spacexOpenLink', url: safe}); }
-$('sxClose').addEventListener('click', () => dialog.close()); $('sxRefresh').addEventListener('click', requestRefresh);
+$('sxClose').addEventListener('click', () => document.dispatchEvent(new CustomEvent('panda-view',{detail:'tactical'}))); $('sxRefresh').addEventListener('click', requestRefresh);
 $('sxStream').addEventListener('click', () => openLink(selected()?.streamUrl));
 $('sxSource').addEventListener('click', () => send({type: 'spacexOpenLink', url: 'https://thespacedevs.com/llapi'}));
-dialog.addEventListener('close', () => { clearInterval(tickTimer); tickTimer = null; clearTimeout(telemetryTimeout); telemetryPendingId = null; if (returnFocus?.isConnected) returnFocus.focus(); });
+function closeBoard(){ if(dialog.hidden)return; dialog.hidden=true; clearInterval(tickTimer); tickTimer = null; clearTimeout(telemetryTimeout); telemetryPendingId = null; returnFocus = null; }
 $('sxVehicle').addEventListener('change', () => { vehicleId = $('sxVehicle').value; renderTelemetry(); });
 $('sxRecent').addEventListener('change', () => selectMission($('sxRecent').value));
-document.addEventListener('panda-open-spacex', openBoard);
+document.addEventListener('panda-view-changed', e => e.detail === 'data' ? openBoard() : closeBoard());
+document.addEventListener('panda-open-spacex', () => document.dispatchEvent(new CustomEvent('panda-view',{detail:'data'})));
 document.addEventListener('panda-internet-restored', () => { if (dialog.open && Date.now() - lastAttempt >= REFRESH_MS && Date.now() >= retryAt) requestRefresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 bridge?.addEventListener('message', ({data: message}) => {
@@ -289,4 +291,4 @@ bridge?.addEventListener('message', ({data: message}) => {
   }
 });
 // Read-only diagnostics for regression tests; this never loads demo data.
-window.pandaSpaceX = {open: openBoard, get state() { return {open: dialog.open, count: launches.length, selectedId, fresh: fresh(), pending: Boolean(pendingId)}; }};
+window.pandaSpaceX = {open:()=>document.dispatchEvent(new CustomEvent("panda-view",{detail:"data"})), get state() { return {open: dialog.open, count: launches.length, selectedId, fresh: fresh(), pending: Boolean(pendingId)}; }};

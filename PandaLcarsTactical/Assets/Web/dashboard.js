@@ -31,10 +31,10 @@ function eventFeed(message,error=false){
  while($("feeds").children.length>60)$("feeds").lastElementChild.remove();
 }
 function clock(){
- const now=new Date(),digits=now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ const now=new Date(),digits=now.toLocaleTimeString("de-AT",{timeZone:"Europe/Vienna",hour:"2-digit",minute:"2-digit",second:"2-digit"});
  if($("clock").children.length!==8){$("clock").replaceChildren(...Array.from({length:8},()=>document.createElement("span")));}
- [...$("clock").children].forEach((cell,i)=>cell.textContent=digits[i]);$("clock").setAttribute("aria-label",digits);
- $("date").textContent=now.toLocaleDateString("de-AT",{weekday:"long",day:"2-digit",month:"short",year:"numeric"}).toUpperCase();
+ [...$("clock").children].forEach((cell,i)=>cell.textContent=digits[i]);$("clock").setAttribute("aria-label",digits);$("clock").setAttribute("datetime",now.toISOString());
+ $("date").textContent=now.toLocaleDateString("de-AT",{timeZone:"Europe/Vienna",weekday:"long",day:"2-digit",month:"short",year:"numeric"}).toUpperCase();
 }
 function distance(p){
  const r=Math.PI/180,a=vienna.latitude*r,b=p.latitude*r;
@@ -55,14 +55,14 @@ function drawArtwork(){
    svg.append(cover);
   }
   if (host.classList.contains("navigation")) {
-   for (const [y,color,title,subtitle] of [[281,"#ed789a","WEB","PANDAs"],[346,"#9990ef","DATA","SpaceX"],[476,"#a68be9","COMMUNICATION","CALENDAR"]]) {
+   for (const [y,color,title,subtitle] of [[281,"#ed789a","WEB","PANDAs"],[346,"#9990ef","DATA","SpaceX"],[476,"#a68be9","COMMUNICATION","CALENDAR"],[541,"#78b1ef","EARTH PULSE","PLANET MONITOR"]]) {
     const cover=document.createElementNS(svg.namespaceURI,"rect");
     for(const [k,v] of Object.entries({x:72,y:y-7,width:166,height:59,rx:5,fill:color})) cover.setAttribute(k,v);
     svg.append(cover);
     for(const [offset,text,size] of [[22,title,23],[41,subtitle,14]]) {
      const label=document.createElementNS(svg.namespaceURI,"text");
      // Match the narrow lettering of the adjacent labels in the reference artwork.
-     for(const [k,v] of Object.entries({x:83,y:y+offset,fill:"black","font-family":"PandaCondensed, sans-serif","font-size":size,"font-weight":offset===22?700:400,textLength:offset===22?(title==="WEB"?31:title==="DATA"?38:132):(title==="WEB"?43:title==="DATA"?48:60),lengthAdjust:"spacingAndGlyphs"})) label.setAttribute(k,v);
+     for(const [k,v] of Object.entries({x:83,y:y+offset,fill:"black","font-family":"PandaCondensed, sans-serif","font-size":size,"font-weight":offset===22?700:400,textLength:offset===22?(title==="WEB"?31:title==="DATA"?38:title==="EARTH PULSE"?119:132):(title==="WEB"?43:title==="DATA"?48:title==="EARTH PULSE"?103:60),lengthAdjust:"spacingAndGlyphs"})) label.setAttribute(k,v);
      label.textContent=text; svg.append(label);
     }
    }
@@ -75,7 +75,7 @@ function drawArtwork(){
    for(const [text,x,y,size,width] of [["PANDAs LCARS",71,54,48,245],["TACTICAL",345,52,28,94]]) {
     const title=document.createElementNS(svg.namespaceURI,"text");
     for(const [k,v] of Object.entries({x,y,fill:"black","font-family":"PandaCondensed, sans-serif","font-size":size,"font-weight":700,textLength:width,lengthAdjust:"spacingAndGlyphs"}))title.setAttribute(k,v);
-    title.textContent=text;svg.append(title);
+    if(text==="TACTICAL")title.id="lcarsViewTitle";title.textContent=text;svg.append(title);
    }
   }
   if(host.classList.contains("ship")){
