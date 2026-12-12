@@ -1,3 +1,4 @@
+import {APOD_URL,parseApod} from './apod-data.mjs';
 import {formatLaunchTime, safeStreamUrl, viennaLaunchTime} from './spacex-mission.mjs';
 
 // The native service owns network access and caching. A planned time is never
@@ -24,7 +25,7 @@ dialog.innerHTML = `
         <h2 id="sxNextHeading"><span>NÄCHSTER RAKETENSTART</span><span class="sx-heading-end" aria-hidden="true">01</span></h2>
         <div class="sx-next-body">
           <div class="sx-launch-overview">
-            <figure class="sx-launch-image"><img id="sxLaunchImage" src="spacex-launch.jpg" alt="Archivaufnahme: Falcon 9 beim Start der Crew-1-Mission am 15. November 2020."><figcaption><span id="sxImageKind">Raketenstart · Archivbild</span><span class="sx-image-credit">NASA/Joel Kowsky · Crew-1, 2020</span></figcaption></figure>
+            <figure class="sx-launch-image"><img id="sxLaunchImage" src="spacex-launch.jpg" alt="Archivaufnahme: Falcon 9 beim Start der Crew-1-Mission am 15. November 2020."><figcaption><span id="sxImageKind">NASA APOD · lädt</span><span class="sx-image-credit">NASA/Joel Kowsky · Crew-1, 2020 · Ersatzbild</span><button id="sxApodOpen" type="button" disabled>APOD QUELLE ↗</button></figcaption></figure>
             <div class="sx-next-copy"><p id="sxNextStatus" class="sx-kicker">WARTE AUF DATEN</p><h3 id="sxNextName">Mission wird geladen</h3>
               <dl class="sx-next-facts"><div><dt>RAKETE</dt><dd id="sxNextRocket">—</dd></div><div><dt>STARTORT</dt><dd id="sxNextPad">—</dd></div><div><dt>START · WIEN</dt><dd id="sxNextTime">—</dd></div></dl>
             </div>
@@ -127,20 +128,35 @@ function renderStatus() {
 
 function renderNext() {
   const launch = nextLaunch();
-  if(!selected()) renderMissionImage(launch);
+  requestApod();
   text('sxNextName', launch?.name || (pendingId ? 'Mission wird geladen' : 'Noch kein Start verfügbar'));
   text('sxNextStatus', launch ? statusName(launch) : 'KEINE STARTDATEN'); text('sxNextRocket', launch?.rocket);
   text('sxNextPad', launch ? [launch.pad, launch.location].filter(Boolean).join(' · ') : null);
   text('sxNextTime', launch ? formatLaunchTime(launch) : '—'); renderCountdown();
 }
 
-function renderMissionImage(launch){
-  const image=$('sxLaunchImage'); let url=null;
-  try{const u=new URL(launch?.imageUrl);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['thespacedevs-prod.nyc3.digitaloceanspaces.com','thespacedevs-prod.nyc3.cdn.digitaloceanspaces.com'].includes(u.hostname)&&u.pathname.startsWith('/media/images/'))url=u.href;}catch{}
-  const fallback=()=>{if(image.getAttribute('src')!=='spacex-launch.jpg')image.src='spacex-launch.jpg'; image.alt='Archivaufnahme Falcon 9 Crew-1'; text('sxImageKind','Raketenstart · Archivbild');dialog.querySelector('.sx-image-credit').textContent='NASA/Joel Kowsky · Crew-1, 2020';};
-  image.onerror=fallback;
-  if(!url){fallback();return;} if(image.getAttribute('src')!==url)image.src=url;image.alt=(launch.imageKind||'Missionsmotiv')+' · '+launch.name;text('sxImageKind',(launch.imageKind||'Missionsmotiv')+' · '+launch.name);dialog.querySelector('.sx-image-credit').textContent=launch.imageCredit||'The Space Devs · Bildnachweis nicht angegeben';
+
+let apod=null,apodPending=false,apodAttempt=0,apodDay='',apodError=false,failedImage=null;
+const apodImage=$('sxLaunchImage'),apodLink=$('sxApodOpen');
+const apodHome='https://science.nasa.gov/astronomy-picture-of-the-day/';
+function renderApod(){
+ const updateMini=(url,caption,alt)=>{const mini=$('moduleMini'),img=$('moduleMiniImg'),label=$('moduleMiniText');if(!mini||mini.hidden||$('moduleMiniTitle').textContent!=='MISSION CONTROL')return;img.referrerPolicy='no-referrer';if(img.getAttribute('src')!==url)img.src=url;img.alt=alt;label.textContent=caption;img.title=caption;};
+ const fallback=()=>{apodImage.onerror=null;if(apodImage.getAttribute('src')!=='spacex-launch.jpg')apodImage.src='spacex-launch.jpg';apodImage.alt='NASA Archivbild einer Falcon 9';text('sxImageKind',apod?('NASA APOD · '+apod.date+' · '+apod.title+' · '+(apod.mediaType==='video'?'Video in Quelle':'Bild nicht verfügbar')+' / Ersatzbild'):'NASA APOD · '+(apodError?'nicht erreichbar':'lädt')+' · Ersatzbild');dialog.querySelector('.sx-image-credit').textContent='NASA/Joel Kowsky · Crew-1, 2020';updateMini('spacex-launch.jpg','NASA Archivbild · Crew-1 · Ersatzbild','NASA Archivbild');};
+ apodImage.referrerPolicy='no-referrer';apodLink.disabled=false;
+ if(!apod?.imageUrl||failedImage===apod.imageUrl){fallback();return;}
+ apodImage.onerror=()=>{failedImage=apod.imageUrl;fallback();};
+ if(apodImage.getAttribute('src')!==apod.imageUrl)apodImage.src=apod.imageUrl;
+ apodImage.alt=apod.alt;text('sxImageKind','NASA APOD · '+apod.date+' · '+apod.title+(apodError?' · letzter Stand':''));
+ dialog.querySelector('.sx-image-credit').textContent=apod.credit+(apod.copyright?' · © Fremdbild; Rechte siehe Original':'');
+ updateMini(apod.imageUrl,'NASA APOD · '+apod.date+' · '+apod.title+(apodError?' · letzter Stand':'')+' · '+apod.credit,apod.alt);
 }
+async function requestApod(){
+ if(!dialog.open||apodPending)return;const day=new Date().toISOString().slice(0,10),elapsed=Date.now()-apodAttempt;
+ if(apodDay===day&&!apodError&&!failedImage&&apod?.date===day)return;
+ if(apodAttempt&&elapsed<(apodDay===day&&!apodError?3600000:300000))return;
+ apodAttempt=Date.now();apodPending=true;try{const answer=await fetch(APOD_URL,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)});if(!answer.ok)throw Error('HTTP '+answer.status);apod=parseApod(await answer.json());apodDay=day;apodError=false;failedImage=null;}catch{apodError=true;}finally{apodPending=false;renderApod();}
+}
+apodLink.addEventListener('click',()=>send({type:'spacexOpenLink',url:apod?.sourceUrl||apodHome}));
 function renderCalendar() {
   const focusedId = document.activeElement?.closest('#sxCalendar button')?.dataset.launchId;
   const list = $('sxCalendar');
@@ -163,7 +179,7 @@ function renderCalendar() {
 
 function renderSelection() {
   const launch = selected();
-  renderMissionImage(launch ?? nextLaunch());
+  renderApod();
   const repeatsNext = Boolean(launch && launchId(launch) === launchId(nextLaunch()));
   $('sxSelectedSummary').hidden = repeatsNext; $('sxSelectedExtraFacts').hidden = repeatsNext;
   $('sxRecent').value = recentLaunches.some(item => launchId(item) === selectedId) ? selectedId : '';
@@ -261,6 +277,7 @@ function requestRefresh() {
 
 function tick() {
   if (!dialog.open || document.hidden) return;
+  requestApod();
   const now = Date.now(), date = new Date(now), clockValue = clockFormatter.format(date);
   // Oswald has proportional digits and no tabular-number substitution. Stable
   // character boxes keep every position fixed without changing the LCARS font.

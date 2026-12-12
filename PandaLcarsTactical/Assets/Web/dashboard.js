@@ -55,14 +55,13 @@ function drawArtwork(){
    svg.append(cover);
   }
   if (host.classList.contains("navigation")) {
-   const items=[[86,'01','tactical','TACTICAL','SITUATION & MAPS'],[281,'04','web','INTELLIGENCE','PANDAs'],[346,'05','data','DATA','SpaceX'],[541,'08','earth-pulse','EARTH PULSE','PLANET MONITOR']];
-   for(const [y,num,action,title,subtitle] of items){
-    const fill=action==='tactical'?'#ed789a':'#ffb343';
-    for(const [x,width] of [[16,53],[72,166]]){const r=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v] of Object.entries({x,y:y-7,width,height:59,rx:x===16?13:5,fill,'data-nav-fill':action}))r.setAttribute(k,v);svg.append(r);}
-    for(const [x,dy,value,size,w] of [[43,38,num,23,23],[83,22,title,23,title==='INTELLIGENCE'?132:title==='EARTH PULSE'?119:title==='DATA'?38:90],[83,41,subtitle,14,subtitle==='SITUATION & MAPS'?122:subtitle==='PLANET MONITOR'?103:48]]){const t=document.createElementNS(svg.namespaceURI,'text');for(const [k,v] of Object.entries({x,y:y+dy,fill:'black','font-family':'PandaCondensed, sans-serif','font-size':size,'font-weight':dy===41?400:700,textLength:w,lengthAdjust:'spacingAndGlyphs'}))t.setAttribute(k,v);if(x===43)t.setAttribute('text-anchor','middle');t.textContent=value;svg.append(t);}
+   // All ten rows are real text; numbers share a common typeface and fixed size.
+   const items=[['01','tactical','TACTICAL','SITUATION & MAPS','#ffb343'],['02','system','SYSTEM','STATUS & PERFORMANCE','#718eee'],['03','maps','NAVIGATION','TRAVEL & LOCATIONS','#a886d3'],['04','web','INTELLIGENCE','PANDAs','#ffb343'],['05','data','DATA','SpaceX','#ffb343'],['06','photos','MEDIA','PHOTOS - MUSIC - VIDEO','#779ffd'],['07','calendar','COMMUNICATION','CALENDAR','#a091fc'],['08','earth-pulse','EARTH PULSE','PLANET MONITOR','#ffb343'],['09','settings','SETTINGS','CUSTOMIZE & CONTROL','#ad8ed0'],['10','power','POWER','LOGOFF - RESTART - SHUTDOWN','#be93b4']];
+   for(const [i,[num,action,title,subtitle,color]] of items.entries()){
+    const y=86+i*65,internal=['tactical','web','data','earth-pulse'].includes(action),fill=action==='tactical'?'#ed789a':color;
+    for(const [x,width] of [[16,53],[72,166]]){const r=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v] of Object.entries({x,y:y-7,width,height:59,rx:x===16?13:5,fill}))r.setAttribute(k,v);if(internal)r.dataset.navFill=action;svg.append(r);}
+    for(const [x,dy,value,size,max] of [[43,36,num,22,25],[83,22,title,22,145],[83,41,subtitle,13,145]]){const t=document.createElementNS(svg.namespaceURI,'text');for(const [k,v] of Object.entries({x,y:y+dy,fill:'black','font-family':'PandaNav, PandaCondensed, sans-serif','font-size':size,'font-weight':dy===41?400:700}))t.setAttribute(k,v);if(x===43){t.setAttribute('text-anchor','middle');t.setAttribute('textLength',25);t.setAttribute('lengthAdjust','spacingAndGlyphs');t.dataset.navNumber=num;}t.textContent=value;svg.append(t);if(x!==43){const adjust=()=>{t.removeAttribute('textLength');if(t.getComputedTextLength()>max){t.setAttribute('textLength',max);t.setAttribute('lengthAdjust','spacingAndGlyphs');}};adjust();document.fonts?.ready.then(adjust);}}
    }
-   for(const [y,title,subtitle] of [[476,'COMMUNICATION','CALENDAR']]){const r=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v] of Object.entries({x:72,y:y-7,width:166,height:59,rx:5,fill:'#a68be9'}))r.setAttribute(k,v);svg.append(r);for(const [dy,t,size,w] of [[22,title,23,132],[41,subtitle,14,60]]){const l=document.createElementNS(svg.namespaceURI,'text');for(const [k,v] of Object.entries({x:83,y:y+dy,fill:'black','font-family':'PandaCondensed, sans-serif','font-size':size,'font-weight':dy===22?700:400,textLength:w,lengthAdjust:'spacingAndGlyphs'}))l.setAttribute(k,v);l.textContent=t;svg.append(l);}}
-
   }
   if(host.parentElement.classList.contains("top")){
    const cover=document.createElementNS(svg.namespaceURI,"rect");

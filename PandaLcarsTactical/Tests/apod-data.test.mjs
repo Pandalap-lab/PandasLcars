@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseApod} from '../Assets/Web/apod-data.mjs';
+const image='https://assets.science.nasa.gov/content/dam/science/cds/apod/test.jpg',source='https://science.nasa.gov/image-article/apod-test/';
+const row={date:'2026-12-12',title:'Phaethon &amp; stars',media_type:'image',hdurl:image,url:source,permalink:source,copyright:'<a href="https://example.org">Author</a>'};
+test('APOD newest row, official image, attribution and source',()=>{const a=parseApod([{...row,date:'2026-12-11'},row]);assert.equal(a.title,'Phaethon & stars');assert.equal(a.imageUrl,image);assert.equal(a.sourceUrl,source);assert.equal(a.credit,'Author');});
+test('APOD video and untrusted links use honest fallback',()=>{assert.equal(parseApod({...row,media_type:'video'}).imageUrl,null);const a=parseApod({...row,hdurl:'https://example.net/evil.jpg',url:'javascript:alert(1)',permalink:'https://other.example/image-article/apod-test/'});assert.equal(a.imageUrl,null);assert.equal(a.sourceUrl,'https://science.nasa.gov/astronomy-picture-of-the-day/');assert.throws(()=>parseApod({error:'offline'}));});

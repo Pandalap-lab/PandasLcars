@@ -212,7 +212,24 @@ telemetryHandler.Responses.Enqueue(Response("{}"));
 var inactive = await telemetryService.GetAsync();
 Check(inactive.Vehicles.Count == 0 && inactive.Error is null, "Empty successful feed clears any prior vehicle sample.");
 
-Console.WriteLine($"SpaceX native checks passed: {passed}");
+var geosphereNow = new DateTimeOffset(2026,12,12,12,0,0,TimeSpan.Zero);
+var geosphereHandler = new FakeHandler();
+geosphereHandler.Responses.Enqueue(Response("#EventID|Time\n123|2026-12-12T11:27:27Z|45.914|15.335|63.2|-|ZAMG|-|123|ML|1.6|am|Test"));
+using var geosphereClient = new HttpClient(geosphereHandler);
+var geosphere = new PandaLcarsTactical.EarthPulse.GeoSphereService(geosphereClient, () => geosphereNow);
+var geo = await geosphere.GetAsync();
+Check(geo.Error is null && geo.Text!.Contains("123"), "GeoSphere official pipe-delimited response.");
+Check(geosphereHandler.LastUri!.StartsWith("https://geoweb.geosphere.at/fdsnws/event/1/query?starttime=2026-12-11T12:00:00&endtime=2026-12-12T12:00:00&format=text"), "Fixed GeoSphere endpoint and rolling 24h.");
+await geosphere.GetAsync();Check(geosphereHandler.Count == 1, "GeoSphere cache.");
+geosphereNow = geosphereNow.AddMinutes(6);
+geosphereHandler.Responses.Enqueue(Response("", HttpStatusCode.ServiceUnavailable));
+var oldGeo = await geosphere.GetAsync();
+Check(oldGeo.Error is not null && oldGeo.Text == geo.Text && oldGeo.FetchedAt == geo.FetchedAt, "GeoSphere outage preserves timestamped last data.");
+geosphereNow = geosphereNow.AddMinutes(6);
+geosphereHandler.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NoContent));
+var emptyGeo = await geosphere.GetAsync();
+Check(emptyGeo.Error is null && emptyGeo.Text == "", "GeoSphere no content is a valid empty feed.");
+Console.WriteLine($"SpaceX and GeoSphere native checks passed: {passed}");
 
 sealed class FakeHandler : HttpMessageHandler
 {

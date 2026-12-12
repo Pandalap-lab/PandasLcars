@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../PandaLcarsTactical/EarthPulse/GeoSphereService.cs" Link="GeoSphereService.cs" />
     <Compile Include="../PandaLcarsTactical/SpaceX/*.cs" Link="SpaceX/%(Filename)%(Extension)" />
     <Compile Include="../PandaLcarsTactical/Settings/AtomicFile.cs" Link="AtomicFile.cs" />
   </ItemGroup>

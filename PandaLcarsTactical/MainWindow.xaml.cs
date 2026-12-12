@@ -187,6 +187,7 @@ public sealed partial class MainWindow : Window
                     displayTimer.Stop(); PlaceOnMonitor(); SendDisplay(); break;
                 case "menu": await OpenMenuAsync(message.GetProperty("action").GetString() ?? "", message); break;
                 case "spacexLaunches": await SendSpaceXLaunchesAsync(message); break;
+                case "geoSphereQuakes": await SendGeoSphereQuakesAsync(); break;
                 case "spacexTelemetry": await SendStarshipTelemetryAsync(message); break;
                 case "spacexOpenLink": await OpenSpaceXLinkAsync(message); break;
                 case "eumetsatSettings": await ShowEumetsatAsync(); break;

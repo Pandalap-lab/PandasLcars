@@ -5,6 +5,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.PANDA_ASSETS_ROOT ? path.resolve(process.env.PANDA_ASSETS_ROOT) : path.resolve(__dirname, '../PandaLcarsTactical/Assets');
 const qa = path.resolve(__dirname, '../qa'); fs.mkdirSync(qa, {recursive: true});
 let browser, page;
+const apodUrl='https://assets.science.nasa.gov/content/dam/science/cds/apod/fixture.jpg',apodSource='https://science.nasa.gov/image-article/apod-fixture/';
 const initialNow = Date.parse('2026-11-20T20:00:00Z');
 const launches = Array.from({length: 10}, (_, i) => ({
   id: `launch-${i}`, name: i ? `Falcon 9 | Starlink Testmission ${i + 1}` : 'Falcon 9 | Testmission Wien',
@@ -22,7 +23,8 @@ const launches = Array.from({length: 10}, (_, i) => ({
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if(url.hostname==='thespacedevs-prod.nyc3.digitaloceanspaces.com')return route.fulfill({body:fs.readFileSync(path.join(base,'Web/spacex-launch.jpg')),contentType:'image/jpeg'});
+    if(url.hostname==='science.nasa.gov')return route.fulfill({json:[{date:'2026-11-20',title:'Test Astronomy Picture',media_type:'image',hdurl:apodUrl,permalink:apodSource,credit:'<a href="https://example.com">Test NASA Credit</a>',copyright:'Test Photographer'}],headers:{'Access-Control-Allow-Origin':'*'}});
+    if(url.hostname==='assets.science.nasa.gov')return route.fulfill({body:fs.readFileSync(path.join(base,'Web/spacex-launch.jpg')),contentType:'image/jpeg'});
     if (url.hostname !== 'panda.local') return route.abort();
     const file = path.join(base, decodeURIComponent(url.pathname).replace(/^\//, ''));
     if (!fs.existsSync(file)) return route.fulfill({status: 404, body: ''});
@@ -155,10 +157,13 @@ const launches = Array.from({length: 10}, (_, i) => ({
   assert.equal(await page.locator('#sxSelectedSummary').isVisible(), false, 'NEXT mission facts are not repeated in the detail card');
   assert.equal(await page.locator('#sxSelectedExtraFacts').isVisible(), false);
   assert.equal(await page.locator('#sxSelectedStatus').isVisible(), true);
+  await page.waitForFunction(url=>document.querySelector('#sxLaunchImage').src===url,apodUrl);
   await page.locator('#sxLaunchImage').evaluate(image => image.decode());
   const launchImage = await page.locator('#sxLaunchImage').evaluate(image => ({source:image.currentSrc, width:image.naturalWidth, height:image.naturalHeight}));
-  assert.ok(launchImage.source.startsWith('https://panda.local/Web/') && launchImage.width > 0 && launchImage.height > 0, 'Launch artwork must load from packaged local assets');
-  assert.match(await page.locator('#sxLaunchImage').locator('..').textContent(), /Archivbild/);
+  assert.ok(launchImage.source===apodUrl && launchImage.width > 0 && launchImage.height > 0, 'NASA APOD must load from official image URL');
+  assert.match(await page.locator('#sxLaunchImage').locator('..').textContent(), /Test Astronomy Picture/);
+  assert.match(await page.locator('.sx-image-credit').textContent(),/Test NASA Credit/);
+  await page.locator('#sxApodOpen').click();assert.equal(await page.evaluate(()=>testSent.filter(m=>m.type==='spacexOpenLink').at(-1).url),apodSource);
   const approvedTitlePath = path.join(base, 'Web/spacex-title-approved.png');
   assert.equal(createHash('sha256').update(fs.readFileSync(approvedTitlePath)).digest('hex'), 'bbc4c4e2656a31c20a6b185a014c6c5c0e46c0ed68656e7497d30510c2149726', 'The packaged title must preserve the exact approved image');
   await page.locator('#sxTitleImage').evaluate(image => image.decode());
@@ -180,8 +185,8 @@ const launches = Array.from({length: 10}, (_, i) => ({
   assert.match(await page.locator('#sxTelemetryNote').textContent(), /nicht erreichbar/);
   await page.locator('#sxCalendar button').nth(1).click();
   assert.equal(await page.locator('#sxSelectedName').textContent(), launches[1].name);
-  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),launches[1].imageUrl);
-  assert.match(await page.locator('.sx-image-credit').textContent(),/Test-Bildnachweis/);
+  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),apodUrl);
+  assert.match(await page.locator('.sx-image-credit').textContent(),/Test NASA Credit/);
   assert.equal(await page.locator('#sxNextName').textContent(), launches[0].name, 'Selecting another launch must not replace NEXT');
   assert.equal(await page.locator('#sxSelectedSummary').isVisible(), true);
   assert.equal(await page.locator('#sxSelectedExtraFacts').isVisible(), true);

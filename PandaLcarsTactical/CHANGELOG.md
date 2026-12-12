@@ -1,3 +1,7 @@
+# PandasLcars 0.6.19 - Testkandidat
+
+Einheitliche Menüschrift und fließender Modulwechsel, NASA Astronomy Picture of the Day, automatisch fortgesetzte Earth-Pulse-Rotation, GeoSphere Austria als separate Erdbebenquelle und farbige NOAA-Polarlicht-Legende. Intelligence unverändert (außer Version). Details: docs/release-0.6.19.md.
+
 # PandasLcars 0.6.18 – Testkandidat
 
 Gemeinsamer LCARS-Rahmen für Tactical, Intelligence, SpaceX und Earth Pulse. Earth Pulse mit USGS/NOAA; Intelligence als lokaler Arbeitsbereich ohne KI-Verbindung. Details: docs/release-0.6.18.md.

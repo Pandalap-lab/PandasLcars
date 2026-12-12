@@ -61,7 +61,8 @@ public sealed partial class MainWindow
             !uri.IsDefaultPort || uri.UserInfo.Length != 0) return;
         var source = uri.IdnHost.ToLowerInvariant() is "thespacedevs.com" or "www.thespacedevs.com" or
             "ll.thespacedevs.com" or "ssd.jpl.nasa.gov";
-        if (SpaceXService.SafeStreamUrl(url) is null && !source) return;
+        var nasa = (uri.IdnHost == "science.nasa.gov" && (uri.AbsolutePath.StartsWith("/image-article/apod-", StringComparison.Ordinal) || uri.AbsolutePath == "/astronomy-picture-of-the-day/")) || (uri.IdnHost == "apod.nasa.gov" && uri.AbsolutePath.StartsWith("/apod/ap", StringComparison.Ordinal));
+        if (SpaceXService.SafeStreamUrl(url) is null && !source && !nasa) return;
         var opened = await Windows.System.Launcher.LaunchUriAsync(uri);
         Send(new { type = "spacexLinkResult", opened,
             message = opened ? "Im Browser geöffnet." : "Browser konnte nicht geöffnet werden." });

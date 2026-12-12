@@ -5,3 +5,14 @@ test('future and stale timestamps are explicit',()=>{assert.equal(ageState(20000
 import {parseAurora,parseVolcanoes} from '../Assets/Web/earth-pulse-data.mjs';
 test('OVATION accepts only valid bounded geographic probabilities',()=>{const d=parseAurora({'Forecast Time':'2026-12-12T13:00:00Z',coordinates:[[0,80,65],[359,-70,40],[360,88,50],[100,93,90],[50,70,101]]});assert.equal(d.points.length,2);assert.throws(()=>parseAurora({coordinates:[]}));});
 test('USGS volcano alerts join known coordinates and preserve alert timestamp',()=>{const a=parseVolcanoes([{vnum:'1',volcano_name:'Test',color_code:'ORANGE',alert_level:'WATCH',sent_unixtime:1000},{vnum:'2',volcano_name:'Unknown',color_code:'RED'}],[{vnum:'1',longitude:-155,latitude:19}]);assert.equal(a.events.length,1);assert.equal(a.events[0].time,1000000);assert.equal(a.events[0].color,'ORANGE');});
+
+import {parseGeoSphereText,mergeEarthEvents,auroraStyle} from '../Assets/Web/earth-pulse-data.mjs';
+test('GeoSphere FDSN text parses actual columns, Alpine region and separate source',()=>{
+ const time='2026-12-12T11:27:27.043Z',p={fetchedAt:'2026-12-12T12:00:00Z',start:'2026-12-11T12:00:00Z',end:'2026-12-12T12:00:00Z'};
+ const row=(id,lat,lon,mag,place)=>[id,time,lat,lon,63.2,'-','ZAMG','-',id,'ML',mag,'am',place].join('|');
+ const d=parseGeoSphereText({...p,text:'#EventID|Time\n'+row('53293710',45.914,15.335,1.6,'NORTHWESTERN BALKAN REGION')+'\n'+row('outside',20,-103,4,'MEXICO')});
+ assert.equal(d.events.length,1);assert.equal(d.events[0].mag,1.6);assert.equal(d.events[0].place,'NORTHWESTERN BALKAN REGION');assert.equal(d.events[0].source,'GeoSphere Austria');
+ assert.equal(parseGeoSphereText({...p,text:''}).events.length,0);assert.throws(()=>parseGeoSphereText({...p,text:'invalid'}));
+ const merged=mergeEarthEvents([{...d.events[0],id:'usgs',mag:3}],d.events);assert.equal(merged.length,1);assert.equal(merged[0].source,'USGS / GeoSphere Austria');assert.equal(merged[0].geoId,'geo-53293710');assert.equal(mergeEarthEvents([],d.events).length,1);
+});
+test('Aurora legend thresholds match displayed colors',()=>{assert.equal(auroraStyle(4),null);assert.match(auroraStyle(5),/^rgba\(32,255,120,/);assert.match(auroraStyle(20),/^rgba\(160,255,58,/);assert.match(auroraStyle(40),/^rgba\(255,195,51,/);assert.match(auroraStyle(70),/^rgba\(255,62,65,/);assert.equal(auroraStyle(101),null);});
