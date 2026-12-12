@@ -40,6 +40,11 @@ Check(item.Precision == "minute" && item.Status.Id == 1, "Preserve launch precis
 Check(item.StreamUrl == "https://x.com/i/broadcasts/official", "Official webcast wins over first unofficial video.");
 Check(item.Net.EndsWith("+00:00"), "NET is normalized to UTC.");
 
+var pictured = Mission();
+pictured["image"] = new JsonObject { ["thumbnail_url"] = "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/test.jpg", ["credit"] = "Fixture photographer" };
+var pic = Parse(Payload(pictured)).Single();
+Check(pic.ImageUrl?.EndsWith("/test.jpg") == true && pic.ImageCredit == "Fixture photographer" && pic.ImageKind == "Missionsmotiv", "Use approved source image and preserve credit.");
+Check(SpaceXService.SafeImageUrl("https://example.com/media/images/test.jpg") is null, "Reject arbitrary hosts for mission image.");
 var offset = Mission(net: "2026-11-21T13:30:00+01:00");
 Check(Parse(Payload(offset)).Single().Net == item.Net, "Explicit timezone offsets normalize to the same instant.");
 var wrongProvider = Mission(); wrongProvider["launch_service_provider"]!["id"] = 88;

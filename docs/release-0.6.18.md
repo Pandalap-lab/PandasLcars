@@ -19,3 +19,13 @@ Lokaler Design-/Arbeitsbereich mit Entwürfen, Quellen, Projekten, MCP-Platzhalt
 ## Abnahme
 
 Entwicklungszweig `feature/0.6.18-unified-dashboard`. Tests für gemeinsame Navigation/kein Reload, feste Kopf- und Fußzeile, USGS/NOAA-Parser, Fehlerstatus, Entwurfserhalt und SpaceX-Regressionen. Windows-Build, Paketierung und Upgrade von 0.6.17 erfolgen über den bestehenden GitHub-Workflow. Kein Tag `v0.6.18` vor der Nutzerabnahme; keine Änderung des stabilen Updateangebots.
+
+## Geräteabnahme-Korrekturen (12.12.2026)
+
+- Inaktive interne Module 01, 04, 05, 08 gelb/orange; aktives Modul rot/rosa wie bisher 04, statt weißem Aktivrahmen. Tastaturfokus bleibt erkennbar. 04 heißt INTELLIGENCE; der Arbeitsbereich wurde nicht verändert.
+- WARP/Schiffskachel sowie untere Rasterzeile gegen dynamische Inhalte fixiert. Test bei gefülltem Feed und Textwechsel; reale Geräteabnahme noch offen.
+- SpaceX-Motiv wechselt mit der Kalenderauswahl. Launch Library 2 liefert das Bildobjekt mit Thumbnail/Bild-URL, Credit und ggf. Lizenzangabe; bevorzugt Missionsmotiv, sonst Raketentyp, sonst vorhandenes klar bezeichnetes NASA-Archivbild. Nur HTTPS-Bildhost der Quelle und sicherer lokaler Rückfall. Live-API-Abruf während Entwicklung lief in Timeout; Schema und Bildwechsel mit dokumentierter API und Fixtures geprüft; keine Garantie, dass jede Mission eigenes Bild besitzt.
+- Earth Pulse rotiert bei sichtbarer globaler Ansicht automatisch; während Interaktion, Detailfenster oder Nahzoom pausiert. Erdbeben-/Vulkanpunkte anklickbar, kleine Info mit Quelle/Zeit, verschwindet bei Scrollen oder neuer Interaktion. Planet-Monitor-Kachel vergrößert den Globus im gemeinsamen Rahmen und zeigt eine helle lokale Natural-Earth-Tageskarte.
+- Polarlicht: NOAA SWPC OVATION Prognose (`https://services.swpc.noaa.gov/json/ovation_aurora_latest.json`), HTTP 200/CORS * geprüft; transparenter Rasterlayer, Prognosezeit in Wiener Ortszeit und Fehlerstatus.
+- Vulkane: USGS erhöhte Warnstufen und Koordinaten über `https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes` und `getUSVolcanoes`, HTTP 200/CORS * geprüft. Nur tatsächlich USGS-überwachte US-Vulkane mit erhöhter Warnstufe; keine globale Vollständigkeit. Smithsonian/USGS Global Volcanism Program bietet weltweiten Wochenbericht, war beim Abruf vorübergehend nicht erreichbar; weltweite Ergänzung bleibt offen. Keine erfundenen Marker. Waldbrand/Luftqualität bleiben deaktiviert.
+- Lokale Parser-, UI-, Navigation-, WARP- und SpaceX-Bildwechseltests bestanden; Windows-Pipeline erneut erforderlich. Keine stabile Veröffentlichung vor Geräteabnahme.

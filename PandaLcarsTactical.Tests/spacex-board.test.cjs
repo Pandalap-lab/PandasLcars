@@ -12,6 +12,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   status: {id: 1, name: 'Go for Launch', abbrev: 'Go', description: 'Test fixture status'},
   rocket: 'Falcon 9 Block 5', pad: 'Space Launch Complex 40', location: 'Cape Canaveral, FL, USA',
   description: 'Testdaten für die Prüfung von Mission, Startort, Datum und Kalenderauswahl.',
+  imageUrl: i===1?"https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/test.jpg":null, imageKind: "Missionsmotiv", imageCredit:"Test-Bildnachweis",
   streamUrl: i === 1 ? 'https://x.com/SpaceX/status/123456789' : i === 2 ? 'javascript:alert(1)' : 'https://www.spacex.com/launches/'
 }));
 
@@ -21,6 +22,7 @@ const launches = Array.from({length: 10}, (_, i) => ({
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
+    if(url.hostname==='thespacedevs-prod.nyc3.digitaloceanspaces.com')return route.fulfill({body:fs.readFileSync(path.join(base,'Web/spacex-launch.jpg')),contentType:'image/jpeg'});
     if (url.hostname !== 'panda.local') return route.abort();
     const file = path.join(base, decodeURIComponent(url.pathname).replace(/^\//, ''));
     if (!fs.existsSync(file)) return route.fulfill({status: 404, body: ''});
@@ -178,6 +180,8 @@ const launches = Array.from({length: 10}, (_, i) => ({
   assert.match(await page.locator('#sxTelemetryNote').textContent(), /nicht erreichbar/);
   await page.locator('#sxCalendar button').nth(1).click();
   assert.equal(await page.locator('#sxSelectedName').textContent(), launches[1].name);
+  assert.equal(await page.locator('#sxLaunchImage').getAttribute('src'),launches[1].imageUrl);
+  assert.match(await page.locator('.sx-image-credit').textContent(),/Test-Bildnachweis/);
   assert.equal(await page.locator('#sxNextName').textContent(), launches[0].name, 'Selecting another launch must not replace NEXT');
   assert.equal(await page.locator('#sxSelectedSummary').isVisible(), true);
   assert.equal(await page.locator('#sxSelectedExtraFacts').isVisible(), true);

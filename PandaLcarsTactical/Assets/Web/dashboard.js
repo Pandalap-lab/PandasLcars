@@ -55,17 +55,14 @@ function drawArtwork(){
    svg.append(cover);
   }
   if (host.classList.contains("navigation")) {
-   for (const [y,color,title,subtitle] of [[281,"#ed789a","WEB","PANDAs"],[346,"#9990ef","DATA","SpaceX"],[476,"#a68be9","COMMUNICATION","CALENDAR"],[541,"#78b1ef","EARTH PULSE","PLANET MONITOR"]]) {
-    const cover=document.createElementNS(svg.namespaceURI,"rect");
-    for(const [k,v] of Object.entries({x:72,y:y-7,width:166,height:59,rx:5,fill:color})) cover.setAttribute(k,v);
-    svg.append(cover);
-    for(const [offset,text,size] of [[22,title,23],[41,subtitle,14]]) {
-     const label=document.createElementNS(svg.namespaceURI,"text");
-     // Match the narrow lettering of the adjacent labels in the reference artwork.
-     for(const [k,v] of Object.entries({x:83,y:y+offset,fill:"black","font-family":"PandaCondensed, sans-serif","font-size":size,"font-weight":offset===22?700:400,textLength:offset===22?(title==="WEB"?31:title==="DATA"?38:title==="EARTH PULSE"?119:132):(title==="WEB"?43:title==="DATA"?48:title==="EARTH PULSE"?103:60),lengthAdjust:"spacingAndGlyphs"})) label.setAttribute(k,v);
-     label.textContent=text; svg.append(label);
-    }
+   const items=[[86,'01','tactical','TACTICAL','SITUATION & MAPS'],[281,'04','web','INTELLIGENCE','PANDAs'],[346,'05','data','DATA','SpaceX'],[541,'08','earth-pulse','EARTH PULSE','PLANET MONITOR']];
+   for(const [y,num,action,title,subtitle] of items){
+    const fill=action==='tactical'?'#ed789a':'#ffb343';
+    for(const [x,width] of [[16,53],[72,166]]){const r=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v] of Object.entries({x,y:y-7,width,height:59,rx:x===16?13:5,fill,'data-nav-fill':action}))r.setAttribute(k,v);svg.append(r);}
+    for(const [x,dy,value,size,w] of [[43,38,num,23,23],[83,22,title,23,title==='INTELLIGENCE'?132:title==='EARTH PULSE'?119:title==='DATA'?38:90],[83,41,subtitle,14,subtitle==='SITUATION & MAPS'?122:subtitle==='PLANET MONITOR'?103:48]]){const t=document.createElementNS(svg.namespaceURI,'text');for(const [k,v] of Object.entries({x,y:y+dy,fill:'black','font-family':'PandaCondensed, sans-serif','font-size':size,'font-weight':dy===41?400:700,textLength:w,lengthAdjust:'spacingAndGlyphs'}))t.setAttribute(k,v);if(x===43)t.setAttribute('text-anchor','middle');t.textContent=value;svg.append(t);}
    }
+   for(const [y,title,subtitle] of [[476,'COMMUNICATION','CALENDAR']]){const r=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v] of Object.entries({x:72,y:y-7,width:166,height:59,rx:5,fill:'#a68be9'}))r.setAttribute(k,v);svg.append(r);for(const [dy,t,size,w] of [[22,title,23,132],[41,subtitle,14,60]]){const l=document.createElementNS(svg.namespaceURI,'text');for(const [k,v] of Object.entries({x:83,y:y+dy,fill:'black','font-family':'PandaCondensed, sans-serif','font-size':size,'font-weight':dy===22?700:400,textLength:w,lengthAdjust:'spacingAndGlyphs'}))l.setAttribute(k,v);l.textContent=t;svg.append(l);}}
+
   }
   if(host.parentElement.classList.contains("top")){
    const cover=document.createElementNS(svg.namespaceURI,"rect");

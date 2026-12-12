@@ -24,7 +24,7 @@ dialog.innerHTML = `
         <h2 id="sxNextHeading"><span>NÄCHSTER RAKETENSTART</span><span class="sx-heading-end" aria-hidden="true">01</span></h2>
         <div class="sx-next-body">
           <div class="sx-launch-overview">
-            <figure class="sx-launch-image"><img id="sxLaunchImage" src="spacex-launch.jpg" alt="Archivaufnahme: Falcon 9 beim Start der Crew-1-Mission am 15. November 2020."><figcaption>Raketenstart · Archivbild<span class="sx-image-credit">NASA/Joel Kowsky · Crew-1, 2020</span></figcaption></figure>
+            <figure class="sx-launch-image"><img id="sxLaunchImage" src="spacex-launch.jpg" alt="Archivaufnahme: Falcon 9 beim Start der Crew-1-Mission am 15. November 2020."><figcaption><span id="sxImageKind">Raketenstart · Archivbild</span><span class="sx-image-credit">NASA/Joel Kowsky · Crew-1, 2020</span></figcaption></figure>
             <div class="sx-next-copy"><p id="sxNextStatus" class="sx-kicker">WARTE AUF DATEN</p><h3 id="sxNextName">Mission wird geladen</h3>
               <dl class="sx-next-facts"><div><dt>RAKETE</dt><dd id="sxNextRocket">—</dd></div><div><dt>STARTORT</dt><dd id="sxNextPad">—</dd></div><div><dt>START · WIEN</dt><dd id="sxNextTime">—</dd></div></dl>
             </div>
@@ -127,12 +127,20 @@ function renderStatus() {
 
 function renderNext() {
   const launch = nextLaunch();
+  if(!selected()) renderMissionImage(launch);
   text('sxNextName', launch?.name || (pendingId ? 'Mission wird geladen' : 'Noch kein Start verfügbar'));
   text('sxNextStatus', launch ? statusName(launch) : 'KEINE STARTDATEN'); text('sxNextRocket', launch?.rocket);
   text('sxNextPad', launch ? [launch.pad, launch.location].filter(Boolean).join(' · ') : null);
   text('sxNextTime', launch ? formatLaunchTime(launch) : '—'); renderCountdown();
 }
 
+function renderMissionImage(launch){
+  const image=$('sxLaunchImage'); let url=null;
+  try{const u=new URL(launch?.imageUrl);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['thespacedevs-prod.nyc3.digitaloceanspaces.com','thespacedevs-prod.nyc3.cdn.digitaloceanspaces.com'].includes(u.hostname)&&u.pathname.startsWith('/media/images/'))url=u.href;}catch{}
+  const fallback=()=>{if(image.getAttribute('src')!=='spacex-launch.jpg')image.src='spacex-launch.jpg'; image.alt='Archivaufnahme Falcon 9 Crew-1'; text('sxImageKind','Raketenstart · Archivbild');dialog.querySelector('.sx-image-credit').textContent='NASA/Joel Kowsky · Crew-1, 2020';};
+  image.onerror=fallback;
+  if(!url){fallback();return;} if(image.getAttribute('src')!==url)image.src=url;image.alt=(launch.imageKind||'Missionsmotiv')+' · '+launch.name;text('sxImageKind',(launch.imageKind||'Missionsmotiv')+' · '+launch.name);dialog.querySelector('.sx-image-credit').textContent=launch.imageCredit||'The Space Devs · Bildnachweis nicht angegeben';
+}
 function renderCalendar() {
   const focusedId = document.activeElement?.closest('#sxCalendar button')?.dataset.launchId;
   const list = $('sxCalendar');
@@ -155,6 +163,7 @@ function renderCalendar() {
 
 function renderSelection() {
   const launch = selected();
+  renderMissionImage(launch ?? nextLaunch());
   const repeatsNext = Boolean(launch && launchId(launch) === launchId(nextLaunch()));
   $('sxSelectedSummary').hidden = repeatsNext; $('sxSelectedExtraFacts').hidden = repeatsNext;
   $('sxRecent').value = recentLaunches.some(item => launchId(item) === selectedId) ? selectedId : '';

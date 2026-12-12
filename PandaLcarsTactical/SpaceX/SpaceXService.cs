@@ -10,7 +10,7 @@ public sealed record SpaceXStatus(int Id, string Name, string Abbrev);
 public sealed record SpaceXLaunch(
     string Id, string Name, string Net, string Precision, SpaceXStatus Status,
     string Rocket, string Pad, string Location, string Description,
-    string? StreamUrl, string? WindowStart, string? WindowEnd);
+    string? StreamUrl, string? WindowStart, string? WindowEnd, string? ImageUrl = null, string? ImageCredit = null, string? ImageKind = null);
 
 public sealed record SpaceXSnapshot(
     IReadOnlyList<SpaceXLaunch> Launches, DateTimeOffset? FetchedAt,
@@ -170,6 +170,13 @@ public sealed class SpaceXService
             var statusId = Integer(status, "id") ?? 0;
             var configuration = Child(Child(row, "rocket"), "configuration");
             var pad = Child(row, "pad");
+            var image = Child(row, "image");
+            var imageUrl = SafeImageUrl(Text(image, "thumbnail_url", 2048)) ?? SafeImageUrl(Text(image, "image_url", 2048));
+            var imageKind = "Missionsmotiv";
+            if (imageUrl is null) { image = Child(configuration, "image"); imageUrl = SafeImageUrl(Text(image, "thumbnail_url", 2048)) ?? SafeImageUrl(Text(image, "image_url", 2048)); imageKind = "Raketentyp · Archivmotiv"; }
+            var credit = Or(Text(image, "credit", 200), "The Space Devs · Bildnachweis nicht angegeben");
+            var license = Text(Child(image, "license"), "name", 100);
+            if (license.Length > 0) credit += " · " + license;
             list.Add(new SpaceXLaunch(
                 id, name, net, Precision(Child(row, "net_precision")),
                 new SpaceXStatus(statusId, Or(Text(status, "name", 100), "Status offen"), Text(status, "abbrev", 40)),
@@ -177,9 +184,15 @@ public sealed class SpaceXService
                 Or(Text(pad, "name", 180), "Startplatz noch offen"),
                 Or(Text(Child(pad, "location"), "name", 180), "Ort noch offen"),
                 Text(Child(row, "mission"), "description", 4000),
-                OfficialStream(row), IsoDate(Text(row, "window_start", 100)), IsoDate(Text(row, "window_end", 100))));
+                OfficialStream(row), IsoDate(Text(row, "window_start", 100)), IsoDate(Text(row, "window_end", 100)), imageUrl, imageUrl is null ? null : credit, imageUrl is null ? null : imageKind));
         }
         return list.OrderBy(x => DateTimeOffset.Parse(x.Net, CultureInfo.InvariantCulture)).ToArray();
+    }
+
+    public static string? SafeImageUrl(string? value)
+    {
+        if (value is null || value.Length > 2048 || value.Any(char.IsControl) || !Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || !uri.AbsolutePath.StartsWith("/media/images/", StringComparison.Ordinal)) return null;
+        return uri.IdnHost.ToLowerInvariant() is "thespacedevs-prod.nyc3.digitaloceanspaces.com" or "thespacedevs-prod.nyc3.cdn.digitaloceanspaces.com" ? uri.AbsoluteUri : null;
     }
 
     private static string Precision(JsonElement value) => Integer(value, "id") switch
