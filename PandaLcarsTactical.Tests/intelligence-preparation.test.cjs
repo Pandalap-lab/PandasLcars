@@ -1,0 +1,74 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = path.resolve(__dirname, '..');
+const relative = 'PandaLcarsTactical/Assets/Web/unified-dashboard.mjs';
+const web = path.dirname(path.join(root, relative));
+const baseline = execFileSync('git', ['show', '0a3f429:' + relative], {cwd:root});
+const types = {'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css',
+  '.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const rectangles = page => page.locator('#pandaIntelligence, #pandaIntelligence .panel, #pandaIntelligence form, #pandaIntelligence button, .dashboard > footer, .top, .navigation').evaluateAll(elements => elements.map(el => {
+  const box = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  return [box.x,box.y,box.width,box.height,style.borderRadius,style.backgroundColor];
+}));
+async function open(browser, viewport, isBaseline) {
+  const page = await browser.newPage({viewport, reducedMotion:'reduce'});
+  page.errors = [];
+  page.foreign = [];
+  page.on('pageerror', e => page.errors.push(e.message));
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== 'panda.local') {
+      page.foreign.push(url.origin);
+      return route.fulfill({status:503, body:''});
+    }
+    const filename = path.resolve(web, '.' + decodeURIComponent(url.pathname));
+    if (!filename.startsWith(web + path.sep) || !fs.existsSync(filename) || !fs.statSync(filename).isFile()) return route.fulfill({status:404, body:''});
+    const body = isBaseline && url.pathname === '/unified-dashboard.mjs' ? baseline : fs.readFileSync(filename);
+    return route.fulfill({body, contentType:types[path.extname(filename)] || 'application/octet-stream'});
+  });
+  await page.addInitScript(() => {window.testMessages = []; window.chrome = {webview:{addEventListener(){},postMessage(msg){window.testMessages.push(msg);}}};});
+  await page.goto('https://panda.local/index.html', {waitUntil:'domcontentloaded'});
+  await page.locator('[data-action="web"]').click();
+  await page.waitForFunction(() => window.pandaNavigation?.view === 'web');
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+(async () => {
+  const executablePath = process.env.PANDA_CHROMIUM || undefined;
+  const browser = await chromium.launch({executablePath, headless:true, args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  try {
+    for (const viewport of [{width:1280,height:720},{width:1920,height:1080}]) {
+      const expected = await open(browser,viewport,true);
+      const actual = await open(browser,viewport,false);
+      assert.deepEqual(await rectangles(actual), await rectangles(expected), 'Kacheln, Form, Buttons und Rahmen wie Basis');
+      assert.match(await actual.locator('#piHistory').innerText(),/Lokaler Entwurfsmodus/);
+      assert.match(await actual.locator('#pandaIntelligence .pi-side').innerText(),/Kein bestätigter Live-Stand/);
+      const foreign = actual.foreign.length;
+      const bridge = await actual.evaluate(() => window.testMessages.length);
+      const input = actual.locator('#piPrompt');
+      await actual.locator('#piIdea').click();
+      assert.match(await input.inputValue(),/Projekt:[\s\S]*Nächster Schritt:/);
+      await input.fill('Eigener Text <b>nur Text</b>');
+      await actual.locator('#piIdea').click();
+      assert.equal(await input.inputValue(),'Eigener Text <b>nur Text</b>');
+      await actual.locator('#piForm button[type=submit]').click();
+      assert.match(await actual.locator('.pi-draft').textContent(),/<b>nur Text<\/b>/);
+      assert.equal(await actual.locator('.pi-draft b').count(),0);
+      assert.equal(actual.foreign.length,foreign);
+      assert.equal(await actual.evaluate(() => window.testMessages.length),bridge);
+      await actual.keyboard.press('Escape');
+      await actual.waitForFunction(() => window.pandaNavigation.view === 'tactical');
+      await actual.locator('[data-action="web"]').click();
+      assert.equal(await actual.locator('.pi-draft').count(),1);
+      await actual.locator('#piClear').click();
+      assert.equal(await actual.locator('.pi-draft').count(),0);
+      assert.deepEqual(actual.errors,[]);
+      console.log('PASS',viewport,'geometry, offline disclosure, draft/template/reset, no outbound draft, navigation');
+      await actual.close(); await expected.close();
+    }
+  } finally { await browser.close(); }
+})().catch(err => {console.error(err); process.exitCode = 1;});
