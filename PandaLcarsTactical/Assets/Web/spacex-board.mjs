@@ -1,4 +1,5 @@
 import {APOD_URL,parseApod} from './apod-data.mjs';
+import {createApodPreview} from './apod-preview.mjs';
 import {formatLaunchTime, safeStreamUrl, viennaLaunchTime} from './spacex-mission.mjs';
 
 // The native service owns network access and caching. A planned time is never
@@ -146,16 +147,23 @@ function renderMissionImage(launch){
 }
 let apod=null,apodPending=false,apodAttempt=0,apodDay='',apodError=false,failedImage=null;
 const apodHome='https://science.nasa.gov/astronomy-picture-of-the-day/';
+const apodPreview=createApodPreview({
+ document,
+ getThumbnail:()=>document.getElementById('moduleMiniImg'),
+ getCaption:()=>document.getElementById('moduleMiniText').textContent,
+ getSource:()=>apod?.sourceUrl||apodHome,
+ openSource:url=>send({type:'spacexOpenLink',url})
+});
 function renderApod(){
  const el=id=>document.getElementById(id),mini=el('moduleMini'),img=el('moduleMiniImg'),label=el('moduleMiniText'),link=el('sxApodOpen');
  if(!mini||mini.hidden||el('moduleMiniTitle').textContent!=='MISSION CONTROL')return;
  img.referrerPolicy='no-referrer';link.hidden=false;link.title=apod?.sourceUrl||apodHome;
- const fallback=()=>{if(mini.hidden||el('moduleMiniTitle').textContent!=='MISSION CONTROL')return;img.onerror=null;if(img.getAttribute('src')!=='spacex-launch.jpg')img.src='spacex-launch.jpg';img.alt='NASA Archivbild: Crew-1, 2020';label.textContent=(apod?'NASA APOD · '+apod.date+' · '+apod.title+' · '+(apod.mediaType==='video'?'Video in Quelle':'Bild nicht verfügbar')+(apodError?' · Abruf fehlgeschlagen / letzter Stand':''):'NASA APOD · '+(apodError?'nicht erreichbar':'lädt'))+' · Ersatzbild: NASA/Joel Kowsky, Crew-1';img.title=label.textContent;};
+ const fallback=()=>{if(mini.hidden||el('moduleMiniTitle').textContent!=='MISSION CONTROL')return;img.onerror=null;if(img.getAttribute('src')!=='spacex-launch.jpg')img.src='spacex-launch.jpg';img.alt='NASA Archivbild: Crew-1, 2020';label.textContent=(apod?'NASA APOD · '+apod.date+' · '+apod.title+' · '+(apod.mediaType==='video'?'Video in Quelle':'Bild nicht verfügbar')+(apodError?' · Abruf fehlgeschlagen / letzter Stand':''):'NASA APOD · '+(apodError?'nicht erreichbar':'lädt'))+' · Ersatzbild: NASA/Joel Kowsky, Crew-1';img.title=label.textContent;apodPreview.updateLabel();};
  if(!apod?.imageUrl||failedImage===apod.imageUrl){fallback();return;}
  img.onerror=()=>{failedImage=apod.imageUrl;fallback();};
  if(img.getAttribute('src')!==apod.imageUrl)img.src=apod.imageUrl;
  img.alt=apod.alt;
- label.textContent='NASA APOD · '+apod.date+' · '+apod.title+(apodError?' · letzter Stand':'')+' · '+apod.credit+(apod.copyright?' · © Fremdbild; Rechte siehe Original':'');img.title=label.textContent;
+ label.textContent='NASA APOD · '+apod.date+' · '+apod.title+(apodError?' · letzter Stand':'')+' · '+apod.credit+(apod.copyright?' · © Fremdbild; Rechte siehe Original':'');img.title=label.textContent;apodPreview.updateLabel();
 }
 async function requestApod(){
  if(!dialog.open||apodPending)return;const day=new Date().toISOString().slice(0,10),elapsed=Date.now()-apodAttempt;
@@ -311,7 +319,11 @@ $('sxSource').addEventListener('click', () => send({type: 'spacexOpenLink', url:
 function closeBoard(){ if(dialog.hidden)return; dialog.hidden=true; clearInterval(tickTimer); tickTimer = null; clearTimeout(telemetryTimeout); telemetryPendingId = null; returnFocus = null; }
 $('sxVehicle').addEventListener('change', () => { vehicleId = $('sxVehicle').value; renderTelemetry(); });
 $('sxRecent').addEventListener('change', () => selectMission($('sxRecent').value));
-document.addEventListener('panda-view-changed', e => e.detail === 'data' ? openBoard() : closeBoard());
+document.addEventListener('panda-view-changed', e => {
+  const missionControl = e.detail === 'data';
+  apodPreview.setActive(missionControl);
+  if (missionControl) openBoard(); else closeBoard();
+});
 document.addEventListener('panda-open-spacex', () => document.dispatchEvent(new CustomEvent('panda-view',{detail:'data'})));
 document.addEventListener('panda-internet-restored', () => { if (dialog.open && Date.now() - lastAttempt >= REFRESH_MS && Date.now() >= retryAt) requestRefresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });

@@ -43,3 +43,13 @@
 #epMapScale{position:absolute;bottom:18px;left:8px;max-width:70%;background:#000c;border-radius:4px;padding:4px 6px;font-size:11px;color:#9dccff;pointer-events:none;margin:0}.ep-info{bottom:48px}
 
 .ep-info-choices{display:grid;gap:3px;margin-top:6px;max-height:126px;overflow:auto;pointer-events:auto}.ep-info-choices small{color:#ffad43}.ep-info-choice{pointer-events:auto;text-align:left;line-height:1.2;min-height:22px;font-size:11px;white-space:normal;color:#9dccff}.ep-info-choice[aria-pressed=true]{border-color:#ffad43;color:#ffcc84}
+
+/* APOD enlargement is a separate overlay; the Mission Control tile keeps its existing footprint. */
+#moduleMini.sx-mini #moduleMiniImg[role="button"]{cursor:zoom-in}
+#moduleMini.sx-mini #moduleMiniImg[role="button"]:focus-visible,#sxApodPreview button:focus-visible{outline:2px solid #ffb343;outline-offset:2px}
+#sxApodPreview{box-sizing:border-box;width:min(94vw,1100px);max-height:92vh;overflow:auto;padding:clamp(10px,2vw,22px);border:2px solid #ffb343;border-radius:12px;background:#111426;color:#eee;font:inherit}
+#sxApodPreview::backdrop{background:#000c}
+#sxApodPreview h2{color:#ffb343;margin:0 0 10px}
+#sxApodPreview img:not([hidden]){display:block;width:100%;height:auto;max-height:66vh;object-fit:contain;margin:auto}
+#sxApodPreview p{margin:8px 0;overflow-wrap:anywhere}
+#sxApodPreview .sx-apod-preview-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
