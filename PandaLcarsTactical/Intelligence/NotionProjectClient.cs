@@ -12,8 +12,8 @@ internal sealed record ProjectResult(string State, ProjectSnapshot? Project = nu
 internal sealed class NotionProjectClient : IDisposable
 {
     private const string Source = "https://app.notion.com/p/3f2846adf71081cd8da5cf82ce617922";
-    // Fail closed until the exact deployed staging URL has been verified and approved.
-    private static readonly Uri? ApprovedEndpoint = null;
+    // This isolated endpoint is deployed with a native-only, expiring bearer gate.
+    private static readonly Uri? ApprovedEndpoint = new Uri("https://pandas-lcars-notion-staging.pandanuovo.workers.dev/v1/lcars-project");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient http;
     private readonly Uri? endpoint;

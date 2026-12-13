@@ -9,7 +9,7 @@ internal static class StagingCredential
 {
     public static string? Read()
     {
-        if(Environment.GetEnvironmentVariable("PANDAS_LCARS_ISOLATED_NOTION_TEST")!="1")return null;
+        if(!string.Equals(Environment.UserName,"LCARS-Test",StringComparison.OrdinalIgnoreCase) || Environment.GetEnvironmentVariable("PANDAS_LCARS_ISOLATED_NOTION_TEST")!="1")return null;
         var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var path=Path.Combine(local,"PandaLcarsIntelligenceStaging","project-read.dpapi");
         if(!File.Exists(path)||new FileInfo(path).Length>8192)return null;
