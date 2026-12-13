@@ -1,0 +1,26 @@
+# LCARS 0.6.21: privater Kandidat, PandaSpeed, 13.12.2026
+
+## Herkunft und Schutz
+- Benutzer hat das private Bundle heruntergeladen. SHA256 des Bundle: 067d60fdc848e86b04e900c71670c5d49bc2994b587de7c1d3663f3953978ad4, identisch mit beiliegendem SHA256SUMS. ZIP SHA256 6bb1ec9b125b2e76c6931f8fcfa82d16ab8625167b75cb0887c78ff038e0c597.
+- Frischer Clone aus Bundle, Branch lcars-0621-243dadd, HEAD 243dadd689b2e3ccf5db5f2786ff590b5be82037 mit Parent 0a3f429314123043b5d2a591543b9a3722635f24; git fsck --full --strict und git bundle verify erfolgreich.
+- Notion-Adapter und native Brücke im getrennten Checkout integriert. Version 0.6.21 nur im Kandidaten. CSS gegenüber 0a3f429 unverändert. Keine Änderungen am stabilen Checkout, keine Änderungen am normalen Nutzerprofil, kein Push, kein Release.
+- NASA-Bildvergrößerung (05) bleibt ein gesonderter freigegebener Wunsch außerhalb des aktuellen Intelligence-Anschlusses.
+
+## Schnittstelle
+Der private Worker worker.mjs bietet ausschließlich GET /v1/lcars-project, ohne Query/Body/Origin, mit SHA256-Bearer-Digest und absolutem Ablauf. Notion GET für exakt die zuvor genehmigte Seite, filter_properties nur Projekt, Status, Nächster Schritt. Ergebnis nur Titel, Status, nächster Schritt, feste Quelle und Abrufzeit. Kein D1, keine Blocks, kein allgemeiner Proxy, keine Write-API. Keine privaten Texte/Antworten/Geheimnisse in Code, Screenshots, Logs oder öffentlichem Repo. Verbindung ist aktuell **nicht eingerichtet**.
+- Nur vorhandenen geeigneten authentifizierten und tatsächlich auf diese feste Seite begrenzten Nur-Lese-Zugang nutzen. Der zentrale MCP-Index ist zu breit, keine Zugangsdaten aus ChatGPT übernehmen. Andernfalls getrennte geschützte Staging-Zuordnung nur mit entsprechender Freigabe. Staging secrets NOTION_READ_TOKEN, LCARS_CLIENT_SHA256, LCARS_CLIENT_EXPIRES_AT; niemals im Chat oder Git.
+- NotionProjectClient.cs: natives festes, aktuell bewusst null gesetztes ApprovedEndpoint. Erst nach Prüfung der privaten Staging-Adresse in diesem privaten Checkout fest binden; nie URL aus der WebView. Dedicated DPAPI credential file im isolierten Windows-Profil; kein bestehender Wetterschlüssel. Keine Tokens in WebView. MainWindow.NotionProject.cs prüft exakte WebView2-Origin/Path und typisierte Nachricht ohne zusätzliche Felder. Kein Login im privilegierten Dashboard.
+- UI erzeugt ausschließlich einen read-only Request beim Öffnen der vorhandenen 04-Ansicht. Titel/Status/Schritt/Quelle in vorhandenen Textfeldern; Quelle und Zeit erst nach erfolgreichem aktuellen Abruf. Bei Wechsel/Fehler zuvor geladene Daten verwerfen. Entwurfseditor und Planung unverändert; keine automatische Versendung. Kein privater Seitenidentifikator in der statischen JS-Datei, native Prüfung der festen Quelle.
+
+## Belegte Prüfungen auf PandaSpeed
+- 55/55 lokale Node-Prüfungen erfolgreich (19 bestehend, 24 staging adapter und 12 UI contract), Rotations- und Zoomskript PASS. Synthetische Daten und simulierter Bridge; keine Live-Daten.
+- Chromium/Chrome mit separaten temporären Browserprofilen: existierender UI-Vergleich erweitert, 1280x720 und 1920x1080 PASS (Geometry/Form, lange synthetische Texte, 401/403/expiry/offline, Quelle, Entwurf/Reset/Wechsel, kein Versand).
+- Unified-Dashboard-Regression mit demselben Kandidaten-Webcode und Chrome statt zuvor gescheitertem Edge-Start: PASS, alle vier Ansichten in gemeinsamer Shell ohne neue Seite, 04-Entwurfszustand, 08-Rotation/Pause/Wiederanlauf, Zoom, Marker, Datenfehler, Escape. Kein echter installierter WebView2-Test.
+- Native C# Testprojekt PandaLcarsTactical.Intelligence.Tests vorbereitet, noch NICHT kompiliert. Auf realem PandaSpeed Build.ps1 ausgeführt: Abbruch "Das .NET 8 SDK fehlt". Inno Setup nicht gefunden. Testkonto nicht verifiziert, aktuelles Konto nicht erhöht, Sandbox nicht verfügbar. Produktive EXE 0.6.20+0a3f429... weiter unverändert.
+- tools/build-private-0621.ps1 baut nach Verfügbarkeit von SDK und Inno Setup im privaten Checkout ohne Installation; explizite Pfade erforderlich, Checkout muss sauber und lokaler Commit sein. Vor echtem Test muss die feste autorisierte Stagingquelle eingerichtet und der Endpoint im Kandidat definiert werden. Nicht in Produktion deployen.
+
+## Verbleibende Abnahme
+1. Separates Windows-Testkonto oder passende isolierte Windows-Umgebung mit .NET 8 x64 SDK und Inno Setup 6 (niemals installiertes normales Panda-Profil für Upgrade verwenden). Installer/Portable erst nach bestandenen nativen Tests erzeugen, SHA256 und Signaturstatus nachweisen.
+2. Genehmigten nur lesenden Staging-Zugang für genau LCARS bereitstellen, Data-Projection/HTTP 401/403/expiry und Offline im tatsächlich installierten WebView2 prüfen; keine privaten Daten in Logs/screenshots. Quelle, Datum/Uhrzeit, Status und Schritt am Gerät visuell bestätigen.
+3. Upgrade ab exakt veröffentlichtem 0.6.20-Installer, SHA256 ff359b234ad3583c1fdd2a22a4c730c3feaa598f2822d9a15f04facb52ebd45c; vorhandene synthetische Testeinstellungen erhalten. Installation/Dekodierung nicht im normalen Konto; gleicher AppId. 04 und 08 am Gerät nochmals prüfen. Keine gerätespezifischen Prüfungen als PASS ohne Nachweis.
+4. Keine Veröffentlichung oder Push ohne separate ausdrückliche Freigabe.

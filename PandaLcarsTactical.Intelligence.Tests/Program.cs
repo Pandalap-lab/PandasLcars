@@ -1,0 +1,62 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using PandaLcarsTactical.Intelligence;
+
+static void Equal<T>(T actual,T expected,string name) {if(!EqualityComparer<T>.Default.Equals(actual,expected))throw new InvalidOperationException(name);}
+static bool Valid(string json){using var doc=JsonDocument.Parse(json);return NotionProjectClient.IsRequest(doc.RootElement,out _);}
+Equal(Valid("""{"type":"notionProjectRead","id":"one-test"}"""),true,"valid request");
+foreach(var bad in new[]{"null","[]","{}", """{"type":"notionProjectRead","id":"x","url":"https://other.invalid"}""", """{"type":"notionProjectRead","id":"x","id":"y"}""", """{"type":"notionProjectRead","id":12}""", """{"type":"notionProjectRead","id":"a b"}"""})
+    Equal(Valid(bad),false,"invalid request");
+
+string token=new('A',43);
+const string source="https://app.notion.com/p/3f2846adf71081cd8da5cf82ce617922";
+string ValidPayload(string? link=null,DateTimeOffset? time=null)=>JsonSerializer.Serialize(new {state="ok",project=new {title="LCARS Dashboard",status="SYNTHETIC",nextStep="Synthetic test",source=link??source,fetchedAt=(time??DateTimeOffset.UtcNow).ToString("O")}});
+var cases=new (int Code,string Body,string Expected)[]{
+    (200,ValidPayload(),"ok"),
+    (200,ValidPayload("https://other.invalid"),"invalid_response"),
+    (200,ValidPayload(time:DateTimeOffset.UtcNow.AddHours(-1)),"invalid_response"),
+    (200,"{}", "invalid_response"),(200,"not-json","invalid_response"),
+    (200,new string('x',17000),"invalid_response"),
+    (401,"""{"state":"auth_expired"}""","auth_expired"),
+    (401,"""{"state":"source_auth_required"}""","source_auth_required"),
+    (401,"""{"state":"auth_required"}""","auth_required"),
+    (403,"{}","forbidden"),(302,"{}","unavailable"),
+    (503,"""{"state":"not_configured"}""","not_configured"),
+    (503,"""{"state":"source_unavailable"}""","unavailable")
+};
+foreach(var c in cases)
+{
+    var handler=new FixtureHandler(_=>new HttpResponseMessage((HttpStatusCode)c.Code){Content=new StringContent(c.Body,Encoding.UTF8,"application/json")});
+    using var client=new NotionProjectClient(()=>token,handler);
+    var result=await client.GetAsync(CancellationToken.None);
+    Equal(result.State,c.Expected,"state "+c.Expected);
+    Equal(result.Project is not null,c.Expected=="ok","data only on success");
+    Equal(handler.Calls,1,"one request");
+}
+{
+    var handler=new FixtureHandler(_=>throw new HttpRequestException("synthetic network unavailable"));
+    using var client=new NotionProjectClient(()=>token,handler);
+    Equal((await client.GetAsync(CancellationToken.None)).State,"offline","network unavailable");
+}
+{
+    var handler=new FixtureHandler(_=>throw new InvalidOperationException("must not call"));
+    using var client=new NotionProjectClient(()=>null,handler);
+    Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","missing credential");
+    Equal(handler.Calls,0,"no call without credential");
+}
+using(var client=new NotionProjectClient(()=>throw new InvalidOperationException("must not read")))
+    Equal((await client.GetAsync(CancellationToken.None)).State,"not_configured","default fails closed");
+Console.WriteLine("PASS native synthetic contract tests (no real network and no private data).");
+
+sealed class FixtureHandler(Func<HttpRequestMessage,HttpResponseMessage> action):HttpMessageHandler
+{
+    public int Calls {get;private set;}
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+    {
+        Calls++;
+        if(request.Method!=HttpMethod.Get||request.RequestUri?.AbsoluteUri!="https://fixture.invalid/v1/lcars-project"||
+            request.Headers.Authorization?.Scheme!="Bearer")throw new InvalidOperationException("Unexpected fixture request");
+        return Task.FromResult(action(request));
+    }
+}

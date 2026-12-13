@@ -79,7 +79,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             closed = true; weatherRequest?.Cancel(); searchRequest?.Cancel();
-            lifetime.Cancel(); internetTimer.Stop(); internetHttp.Dispose();
+            lifetime.Cancel(); notionProject.Dispose(); internetTimer.Stop(); internetHttp.Dispose();
             waterTimer.Stop(); waterLevel?.Dispose();
             activityTimer.Stop(); displayTimer.Stop(); tacticalBrowser?.Dispose();
             Dashboard.Close(); http.Dispose();
@@ -186,6 +186,7 @@ public sealed partial class MainWindow : Window
                     display.Save(monitorId == "auto" ? null : monitorId, message.GetProperty("fullscreen").GetBoolean());
                     displayTimer.Stop(); PlaceOnMonitor(); SendDisplay(); break;
                 case "menu": await OpenMenuAsync(message.GetProperty("action").GetString() ?? "", message); break;
+                case "notionProjectRead": await SendNotionProjectAsync(message, args.Source); break;
                 case "spacexLaunches": await SendSpaceXLaunchesAsync(message); break;
                 case "geoSphereQuakes": await SendGeoSphereQuakesAsync(); break;
                 case "spacexTelemetry": await SendStarshipTelemetryAsync(message); break;

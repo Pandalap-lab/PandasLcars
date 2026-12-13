@@ -30,7 +30,15 @@ async function open(browser, viewport, isBaseline) {
     const body = isBaseline && url.pathname === '/unified-dashboard.mjs' ? baseline : fs.readFileSync(filename);
     return route.fulfill({body, contentType:types[path.extname(filename)] || 'application/octet-stream'});
   });
-  await page.addInitScript(() => {window.testMessages = []; window.chrome = {webview:{addEventListener(){},postMessage(msg){window.testMessages.push(msg);}}};});
+  await page.addInitScript(() => {
+    window.testMessages=[]; window.testNotionState='ok'; const listeners=[];
+    window.chrome={webview:{addEventListener(name,cb){if(name==='message')listeners.push(cb);},removeEventListener(name,cb){const i=listeners.indexOf(cb);if(i>=0)listeners.splice(i,1);},postMessage(msg){
+      window.testMessages.push(msg);
+      if(msg.type!=='notionProjectRead')return;
+      const project={title:'LCARS Dashboard',status:'SYNTHETISCH',nextStep:('Langer deutscher synthetischer Testtext ohne private Felder. ').repeat(17),source:'https://app.notion.com/p/11111111111111111111111111111111',fetchedAt:new Date().toISOString()};
+      queueMicrotask(()=>listeners.forEach(cb=>cb({data:{type:'notionProjectResult',id:msg.id,state:window.testNotionState,project:window.testNotionState==='ok'?project:null}})));
+    }}};
+  });
   await page.goto('https://panda.local/index.html', {waitUntil:'domcontentloaded'});
   await page.locator('[data-action="web"]').click();
   await page.waitForFunction(() => window.pandaNavigation?.view === 'web');
@@ -46,7 +54,12 @@ async function open(browser, viewport, isBaseline) {
       const actual = await open(browser,viewport,false);
       assert.deepEqual(await rectangles(actual), await rectangles(expected), 'Kacheln, Form, Buttons und Rahmen wie Basis');
       assert.match(await actual.locator('#piHistory').innerText(),/Lokaler Entwurfsmodus/);
-      assert.match(await actual.locator('#pandaIntelligence .pi-side').innerText(),/Kein bestätigter Live-Stand/);
+      await actual.waitForFunction(()=>document.querySelector('#piProjectStatus').textContent==='SYNTHETISCH');
+      assert.match(await actual.locator('#piProjectNext').innerText(),/Langer deutscher synthetischer Testtext/);
+      assert.match(await actual.locator('#piProjectSource').innerText(),/Notion/);
+      assert.equal(await actual.locator('#piProjectSource').getAttribute('title'),'https://app.notion.com/p/11111111111111111111111111111111');
+      assert.deepEqual(await rectangles(actual),await rectangles(expected),'Long read-only project fields preserve geometry');
+      assert.equal(await actual.evaluate(()=>window.testMessages.filter(m=>m.type==='notionProjectRead').length),1);
       const foreign = actual.foreign.length;
       const bridge = await actual.evaluate(() => window.testMessages.length);
       const input = actual.locator('#piPrompt');
@@ -66,6 +79,15 @@ async function open(browser, viewport, isBaseline) {
       assert.equal(await actual.locator('.pi-draft').count(),1);
       await actual.locator('#piClear').click();
       assert.equal(await actual.locator('.pi-draft').count(),0);
+      for(const state of ['auth_required','auth_expired','forbidden','offline']){
+        await actual.keyboard.press('Escape');
+        await actual.waitForFunction(()=>window.pandaNavigation.view==='tactical');
+        await actual.evaluate(s=>window.testNotionState=s,state);
+        await actual.locator('[data-action="web"]').click();
+        await actual.waitForFunction(()=>document.querySelector('#piProjectNext').textContent==='Kein bestätigter Projektabruf');
+        assert.equal(await actual.locator('#piProjectSource').getAttribute('title'),'');
+        assert.deepEqual(await rectangles(actual),await rectangles(expected),'Failure must preserve geometry');
+      }
       assert.deepEqual(actual.errors,[]);
       console.log('PASS',viewport,'geometry, offline disclosure, draft/template/reset, no outbound draft, navigation');
       await actual.close(); await expected.close();

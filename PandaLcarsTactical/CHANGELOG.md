@@ -1,3 +1,7 @@
+# PandasLcars 0.6.21 - privater Entwicklungskandidat
+
+Panda Intelligence: feste lesende Notion-Projektion vorbereitet; keine produktive Verbindung, kein Release und keine Geräteabnahme.
+
 # PandasLcars 0.6.20 - Testkandidat
 
 Abnahmekorrekturen: NASA APOD links unten, unabhängiges Missionsbild, Tactical-Zoom und Nahzoom-Detailkarte in Earth Pulse, verständliche Roadster-Modellbewegung und erweiterte Upgrade-/Integritätsprüfungen. Stabile Veröffentlichung erst nach Geräteabnahme. Details: docs/release-0.6.20.md.
