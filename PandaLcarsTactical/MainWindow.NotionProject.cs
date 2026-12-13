@@ -2,11 +2,14 @@ using System.Text.Json;
 using PandaLcarsTactical.Intelligence;
 namespace PandaLcarsTactical;
 
-// PREPARED partial for the existing native window. Not installed or compiled.
-// Add the explicit switch case described in INTEGRATION.md only after candidate recovery.
+// Native-only Notion read, selected at build time, never from WebView configuration.
 public sealed partial class MainWindow
 {
+#if LCARS_NOTION_PRODUCTION
+    private readonly NotionProjectClient notionProject = new(ProductionNotionCredential.Read);
+#else
     private readonly NotionProjectClient notionProject = new(StagingCredential.Read);
+#endif
     private async Task SendNotionProjectAsync(JsonElement message, string source)
     {
         if(source != Origin + "/Web/index.html" || !NotionProjectClient.IsRequest(message,out var id)) return;

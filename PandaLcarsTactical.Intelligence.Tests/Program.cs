@@ -45,10 +45,44 @@ foreach(var c in cases)
     Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","missing credential");
     Equal(handler.Calls,0,"no call without credential");
 }
+{
+    var writes=0;
+    var handler=new FixtureHandler(_ =>
+    {
+        writes++;
+        if(writes==2)throw new HttpRequestException("synthetic network unavailable");
+        if(writes==3)return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+          {Content=new StringContent("""{"state":"auth_expired"}""",Encoding.UTF8,"application/json")};
+        return new HttpResponseMessage(HttpStatusCode.OK)
+          {Content=new StringContent(ValidPayload(),Encoding.UTF8,"application/json")};
+    });
+    using var client=new NotionProjectClient(()=>token,handler);
+    var first=await client.GetAsync(CancellationToken.None);
+    Equal(first.State,"ok","initial project");
+    var offline=await client.GetAsync(CancellationToken.None);
+    Equal(offline.State,"offline","offline distinct");
+    Equal(offline.Project is null,true,"no stale data after network failure");
+    var expired=await client.GetAsync(CancellationToken.None);
+    Equal(expired.State,"auth_expired","expired distinct");
+    Equal(expired.Project is null,true,"no stale data after expiry");
+    var recovered=await client.GetAsync(CancellationToken.None);
+    Equal(recovered.State,"ok","recovery after failure");
+    Equal(recovered.Project is not null,true,"recovered response has data");
+    Equal(handler.Calls,4,"one request per attempt");
+}
+#if LCARS_NOTION_PRODUCTION
+{
+    var readCount=0;
+    using var client=new NotionProjectClient(()=>{readCount++;return token;});
+    Equal((await client.GetAsync(CancellationToken.None)).State,"not_configured","unapproved production endpoint unavailable");
+    Equal(readCount,0,"unbound build does not inspect Windows credentials");
+}
+#else
 using(var client=new NotionProjectClient(()=>throw new InvalidOperationException("synthetic credential unavailable")))
     Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","configured endpoint still fails closed when credential reader throws");
 using(var client=new NotionProjectClient(()=>null))
     Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","configured default must not issue HTTP without credential");
+#endif
 Console.WriteLine("PASS native synthetic contract tests (no real network and no private data).");
 
 sealed class FixtureHandler(Func<HttpRequestMessage,HttpResponseMessage> action):HttpMessageHandler

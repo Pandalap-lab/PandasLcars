@@ -5,15 +5,19 @@ using System.Text.RegularExpressions;
 
 namespace PandaLcarsTactical.Intelligence;
 
-// Prepared standalone; integrate only after recovering 243dadd and approving a fixed
-// isolated staging origin. Never derive the endpoint, identity, or token from WebView input.
+// Never derive the endpoint, identity, or token from WebView input.
 internal sealed record ProjectSnapshot(string Title, string Status, string NextStep, string Source, string FetchedAt);
 internal sealed record ProjectResult(string State, ProjectSnapshot? Project = null);
 internal sealed class NotionProjectClient : IDisposable
 {
     private const string Source = "https://app.notion.com/p/3f2846adf71081cd8da5cf82ce617922";
-    // This isolated endpoint is deployed with a native-only, expiring bearer gate.
+#if LCARS_NOTION_PRODUCTION
+    // Intentionally unbound. Review and pin the dedicated production URI only
+    // after separate authorization. Never substitute the staging URI here.
+    private static readonly Uri? ApprovedEndpoint = null;
+#else
     private static readonly Uri? ApprovedEndpoint = new Uri("https://pandas-lcars-notion-staging.pandanuovo.workers.dev/v1/lcars-project");
+#endif
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient http;
     private readonly Uri? endpoint;
