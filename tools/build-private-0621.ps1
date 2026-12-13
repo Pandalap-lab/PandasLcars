@@ -15,7 +15,7 @@ try {
   if($LASTEXITCODE){throw 'Candidate ancestry mismatch'}
   $dirty=git status --porcelain
   if($dirty){throw 'Commit all intended candidate changes locally before packaging; no push'}
-  $version=([xml](Get-Content -LiteralPath 'PandaLcarsTactical/PandaLcarsTactical.csproj' -Raw)).Project.PropertyGroup.Version
+  $version=([xml](Get-Content -LiteralPath 'PandaLcarsTactical/PandaLcarsTactical.csproj' -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
   if($version -ne '0.6.21'){throw 'Unexpected version'}
   if(Test-Path -LiteralPath 'artifacts'){throw 'Existing artifacts; use a fresh test checkout, never overwrite'}
   & $DotnetPath --list-sdks
