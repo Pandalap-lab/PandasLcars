@@ -79,7 +79,10 @@ export function createHandler(fetcher=fetch, now=()=>Date.now()) {
     for(const field of FIELDS)upstream.searchParams.append('filter_properties',field);
     let r;
     try {
-      r=await fetcher(upstream.href,{method:'GET',redirect:'error',cache:'no-store',
+      // Older Workers compatibility dates reject redirect:'error' before the
+      // request is sent. Manual never follows a redirect; all non-2xx responses
+      // below are rejected, keeping the Notion bearer on the one fixed origin.
+      r=await fetcher(upstream.href,{method:'GET',redirect:'manual',cache:'no-store',
         signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.NOTION_READ_TOKEN,'Notion-Version':API_VERSION,Accept:'application/json'}});
     } catch {return problem(503,'source_unavailable','notion_transport');}
     const httpCode=Number.isInteger(r.status)&&r.status>=100&&r.status<=599?'notion_http_'+r.status:'notion_http_other';
