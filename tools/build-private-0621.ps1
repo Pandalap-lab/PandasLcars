@@ -28,17 +28,19 @@ try {
   if($LASTEXITCODE){throw 'SpaceX native tests failed'}
   & $DotnetPath run --project PandaLcarsTactical.Lightning.Tests/PandaLcarsTactical.Lightning.Tests.csproj -c Release
   if($LASTEXITCODE){throw 'Lightning native tests failed'}
-  & $DotnetPath publish PandaLcarsTactical/PandaLcarsTactical.csproj -c Release -p:Platform=x64 -o artifacts/app
+  & $DotnetPath run --project PandaLcarsTactical.Intelligence.Tests/PandaLcarsTactical.Intelligence.Tests.csproj -c Release -p:LcarsNotionProduction=true
+  if($LASTEXITCODE){throw 'Inert production contract tests failed'}
+  & $DotnetPath publish PandaLcarsTactical/PandaLcarsTactical.csproj -c Release -p:Platform=x64 -p:LcarsPrivateAcceptanceBuild=true -p:LcarsNotionProduction=false -o artifacts/app
   if($LASTEXITCODE){throw 'Windows publish failed'}
   $app=Get-Item -LiteralPath artifacts/app/PandasLcars.exe
   if($app.VersionInfo.FileVersion -ne '0.6.21.0'){throw 'Unexpected executable version'}
   Copy-Item -LiteralPath README.md,PandaLcarsTactical/CHANGELOG.md -Destination artifacts/app
-  & $InnoSetupPath "/DAppVersion=$version" installer/PandasLcars.iss
+  & $InnoSetupPath "/DAppVersion=$version" "/DPrivateAcceptanceBuild=1" installer/PandasLcars.iss
   if($LASTEXITCODE){throw 'Installer compilation failed'}
   Compress-Archive -Path 'artifacts/app/*' -DestinationPath 'artifacts/PandasLcars-Windows-x64.zip'
   $hashes=Get-FileHash -LiteralPath 'artifacts/PandasLcars-Setup.exe','artifacts/PandasLcars-Windows-x64.zip' -Algorithm SHA256
   $hashes|ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }|Set-Content -LiteralPath artifacts/SHA256SUMS.txt
-  $report=@("Version $version","Commit $head","No installed Windows or authorized live Notion test asserted by this packaging script")
+  $report=@("Version $version","Commit $head","Private acceptance build: LCARS-Test only","No installed Windows or authorized live Notion test asserted by this packaging script")
   $report+= $hashes|ForEach-Object {"$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"}
   $report+= @("Installer Authenticode: $((Get-AuthenticodeSignature -LiteralPath artifacts/PandasLcars-Setup.exe).Status)","App Authenticode: $((Get-AuthenticodeSignature -LiteralPath artifacts/app/PandasLcars.exe).Status)")
   $report|Set-Content -LiteralPath artifacts/InstallerIntegrityReport.txt

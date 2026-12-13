@@ -37,3 +37,14 @@ Name: "{group}\PandasLcars"; Filename: "{app}\PandasLcars.exe"
 Name: "{autodesktop}\PandasLcars"; Filename: "{app}\PandasLcars.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\PandasLcars.exe"; Description: "PandasLcars starten"; Flags: nowait postinstall skipifsilent
+
+
+#ifdef PrivateAcceptanceBuild
+[Code]
+function InitializeSetup(): Boolean;
+begin
+  Result := CompareText(GetUserNameString, 'LCARS-Test') = 0;
+  if (not Result) and (not WizardSilent) then
+    MsgBox('Dieses Testpaket darf nur im separaten Windows-Konto LCARS-Test installiert werden.', mbError, MB_OK);
+end;
+#endif

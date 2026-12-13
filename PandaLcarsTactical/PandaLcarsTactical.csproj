@@ -26,6 +26,9 @@
   <PropertyGroup Condition="'$(LcarsNotionProduction)' == 'true'">
     <DefineConstants>$(DefineConstants);LCARS_NOTION_PRODUCTION</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(LcarsPrivateAcceptanceBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);LCARS_PRIVATE_ACCEPTANCE_BUILD</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260804001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
