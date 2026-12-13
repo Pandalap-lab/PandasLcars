@@ -377,15 +377,23 @@ function startEarthMotion(){
  try{earthMotion.enabled=localStorage.getItem("panda.earthRotation")!=="false";}catch{}
  toggle.checked=earthMotion.enabled;syncEarthButton();
  toggle.onchange=()=>setEarthRotation(toggle.checked);
- const pause=()=>earthMotion.pause(performance.now());
- for(const name of ["pointermove","wheel","keydown"])document.addEventListener(name,pause,{passive:true});
- document.addEventListener("pointerdown",()=>{earthMotion.holding=true;pause();},{passive:true});
- for(const name of ["pointerup","pointercancel"])window.addEventListener(name,()=>{earthMotion.holding=false;pause();},{passive:true});
- window.addEventListener("blur",()=>{earthMotion.holding=false;pause();});
+ const tacticalVisible=()=>!document.querySelector(".tactical")?.hidden;
+ const pause=()=>{if(tacticalVisible())earthMotion.pause(performance.now());};
+ const canvas=viewer.scene.canvas;
+ const inputOptions={capture:true,passive:true};
+ window.addEventListener("pointermove",e=>{if(tacticalVisible())earthMotion.pointerMove(performance.now(),e);},inputOptions);
+ canvas.addEventListener("pointerdown",e=>{if(tacticalVisible())earthMotion.pointerDown(performance.now(),e);},inputOptions);
+ for(const name of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(name,e=>earthMotion.pointerEnd(performance.now(),e),inputOptions);
+ canvas.addEventListener("wheel",pause,inputOptions);
+ window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","+","-"].includes(e.key)&&e.target===canvas)pause();},inputOptions);
+ // Do not leave a mouse-drag lock behind when the window or module loses focus.
+ window.addEventListener("blur",()=>earthMotion.clearInput(performance.now()));
+ document.addEventListener("visibilitychange",()=>earthMotion.clearInput(performance.now()));
+ document.addEventListener("panda-view-changed",()=>earthMotion.clearInput(performance.now()));
  let lastClock=0;
  setInterval(()=>{
   const now=performance.now();
-  const angle=earthMotion.step(now,!document.hidden&&!document.querySelector("dialog[open]"));
+  const angle=earthMotion.step(now,tacticalVisible()&&!document.hidden&&!document.querySelector("dialog[open]"));
   if(document.hidden)return;
   if(now-lastClock>=1000){viewer.clock.currentTime=Cesium.JulianDate.now();lastClock=now;if(earthMotion.earth)viewer.scene.requestRender();}
   if(angle&&!tracking&&zoomTarget===null){viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z,angle);viewer.scene.requestRender();}

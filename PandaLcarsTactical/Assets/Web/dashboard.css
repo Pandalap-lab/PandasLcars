@@ -251,3 +251,6 @@ dialog{color:#acd5ff;background:#02080f;border:2px solid #748eec;border-radius:1
 
 /* Rounded outer warning-bar corners match LCARS tile headings; marker stays unclipped. */
 .alert-scale>span:first-child{border-radius:12px 0 0 12px}.alert-scale>span:nth-child(4){border-radius:0 6px 6px 0}
+
+/* Keep the keyboard focus indicator inside the EARTH control; no extra outer border between buttons. */
+#earth:focus-visible{outline-offset:-3px}
