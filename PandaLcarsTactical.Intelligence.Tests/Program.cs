@@ -45,8 +45,10 @@ foreach(var c in cases)
     Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","missing credential");
     Equal(handler.Calls,0,"no call without credential");
 }
-using(var client=new NotionProjectClient(()=>throw new InvalidOperationException("must not read")))
-    Equal((await client.GetAsync(CancellationToken.None)).State,"not_configured","default fails closed");
+using(var client=new NotionProjectClient(()=>throw new InvalidOperationException("synthetic credential unavailable")))
+    Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","configured endpoint still fails closed when credential reader throws");
+using(var client=new NotionProjectClient(()=>null))
+    Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","configured default must not issue HTTP without credential");
 Console.WriteLine("PASS native synthetic contract tests (no real network and no private data).");
 
 sealed class FixtureHandler(Func<HttpRequestMessage,HttpResponseMessage> action):HttpMessageHandler
