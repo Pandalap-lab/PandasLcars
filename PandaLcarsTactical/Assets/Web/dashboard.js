@@ -159,6 +159,17 @@ function loadWeather(){
  $("forecastStatus").textContent="Aktualisierung …";
  send("weather",{id,place});
 }
+function alignRainMetric(){
+ const rain=$("rainInterval").parentElement, humidity=$("humidityValue").parentElement;
+ // Reset the visual offset before measuring; retain every flex cell's original width.
+ rain.style.removeProperty("translate");
+ if(!rain.offsetWidth||!humidity.offsetWidth)return;
+ const dx=humidity.getBoundingClientRect().left-rain.getBoundingClientRect().left;
+ if(dx)rain.style.translate=dx+"px";
+}
+const weatherAlignmentObserver=new ResizeObserver(alignRainMetric);
+for(const metric of [$("weatherDetails"),$("rainInterval").parentElement,$("humidityValue").parentElement])weatherAlignmentObserver.observe(metric);
+document.fonts.ready.then(alignRainMetric);
 function renderWeather(){
  renderCelestial();
  const w=report?.current;
@@ -167,6 +178,7 @@ function renderWeather(){
  $("currentWeatherIcon").setAttribute("aria-label",w?(w.precipitationMm>0?"Niederschlag":w.cloudPercent<20?"Klar":"Bewölkt"):"Keine Wetterdaten");
  for(const [id,key,unit] of [["cloudValue","cloudPercent"," %"],["rainValue","precipitationMm"," mm"],["windValue","windKmh"," km/h"],["humidityValue","humidityPercent"," %"],["pressureValue","pressureHpa"," hPa"]]) $(id).textContent=w?f(w[key])+unit:"—";
  $("rainInterval").textContent="Regen ("+(w?f(w.intervalMinutes):"15")+" Min.)";
+ alignRainMetric();
  $("weatherStatus").textContent=w?"Wetterdaten · "+w.source:"Keine aktuellen Wetterdaten";
  renderGlobeWeather();
 }

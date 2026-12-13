@@ -13,3 +13,5 @@
 | Original-Updater | In der unveränderten 0.6.20 nur „UPDATES SUCHEN“ prüfen. Kein Installieren und keine 0.6.21 im Kanal erwartet. Ein erfolgreicher Download des späteren Releases kann erst nach ausdrücklicher Freigabe beurteilt werden. |
 
 **Freigabe:** Erst nach Geräteabnahme und separater Zustimmung zum produktiven Notion-Anschluss und zur Veröffentlichung. Testergebnisse immer mit installierter Version und tatsächlicher Umgebung erfassen. Bei Problemen kein Rollout; stabile 0.6.20 und bestehender Updatekanal bleiben in Betrieb.
+
+Zusaetzlicher Wetter-Abnahmepunkt: In 01 Tactical steht Regen direkt ueber Feuchte. Mit und ohne Regenwert pruefen; Wetterfeld, Schrift, Feldgroessen und Zeilenhoehe bleiben unveraendert.
