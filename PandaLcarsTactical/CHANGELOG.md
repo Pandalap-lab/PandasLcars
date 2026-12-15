@@ -1,3 +1,8 @@
+# PandasLcars 0.6.22 – Entwicklung
+
+- 04 Intelligence mit eigenem Entwurfsbereich und kompakter Projektübersicht. Notion-Zeitstempel und Verbindungsstatus stehen direkt neben dem Projekt.
+- Entwurfsverlauf und lange Projektnotizen lassen sich getrennt scrollen. Die Eingabe bleibt sichtbar.
+
 # PandasLcars 0.6.21 - privater Entwicklungskandidat
 
 Panda Intelligence: feste lesende Notion-Projektion vorbereitet; keine produktive Verbindung, kein Release und keine Geräteabnahme.
