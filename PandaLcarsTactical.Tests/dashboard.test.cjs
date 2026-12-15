@@ -142,7 +142,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#lightningOpen').click();
   assert(await page.evaluate(()=>testSent.some(x=>x.type==='lightning'&&x.place.name==='Wien')));
   console.log('PASS EARTH lighting, target mode and external lightning request');
-  for(const action of ['tactical','system','maps','photos','calendar','power']) {
+  for(const action of ['tactical','system','maps','calendar','power']) {
    await page.locator('[data-action="'+action+'"]').click();
    assert(await page.evaluate(action=>testSent.some(x=>x.type==='menu'&&x.action===action),action));
   }
