@@ -5,14 +5,24 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_0621:
+        description: Rebuild and publish the approved v0.6.21 tag
+        type: boolean
+        default: false
 permissions:
   contents: read
+env:
+  APPROVED_0621_COMMIT: d62fbca86912c7ea7a196b25fcf072c7ec91fcaa
+  RELEASE_0621_RECOVERY: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_0621 }}
 jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_0621_RECOVERY == 'true' && env.APPROVED_0621_COMMIT || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
@@ -84,7 +94,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
           Copy-Item README.md,PandaLcarsTactical/CHANGELOG.md artifacts/app
           if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}' -ne "v$version") { throw 'Tag and app version must match.' }
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
@@ -109,7 +119,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
           $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
           New-Item -ItemType Directory -Force $dataDir | Out-Null
@@ -166,7 +176,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
           $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
           $paths = @('qa-preservation.txt','display.json','quicklaunch.json','eumetsat.key')
@@ -188,7 +198,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $appVersion = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $appVersion = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
           $baseline = Join-Path $env:RUNNER_TEMP 'PandasLcars-v0.6.20-Setup.exe'
           Invoke-WebRequest -Uri 'https://github.com/Pandalap-lab/PandasLcars/releases/download/v0.6.20/PandasLcars-Setup.exe' -OutFile $baseline
           $baselineHash = 'ff359b234ad3583c1fdd2a22a4c730c3feaa598f2822d9a15f04facb52ebd45c'
@@ -223,8 +233,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
-          $report = @("Version $version", "Commit ${{ github.sha }}")
+          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $report = @("Version $version", "Commit $(git rev-parse HEAD)")
           foreach ($name in @('PandasLcars-Setup.exe','PandasLcars-Windows-x64.zip')) {
             $hash = (Get-FileHash (Join-Path artifacts $name) -Algorithm SHA256).Hash.ToLower()
             $expected = "$hash  $name"
@@ -253,7 +263,7 @@ jobs:
             artifacts/SHA256SUMS.txt
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_0621)
     needs: windows
     concurrency:
       group: PandasLcars-stable-release
@@ -263,6 +273,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_0621_RECOVERY == 'true' && env.APPROVED_0621_COMMIT || github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: PandasLcars-Windows-x64
@@ -273,7 +285,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
-          RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_COMMIT: ${{ env.RELEASE_0621_RECOVERY == 'true' && env.APPROVED_0621_COMMIT || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -282,6 +294,14 @@ jobs:
           TAG="v$VERSION"
           # Completion of the explicitly requested 0.6.17 SpaceX release. Other
           # versions retain the existing manual-tag publication path.
+          if [ "$RELEASE_0621_RECOVERY" = true ]; then
+            test "$TAG" = v0.6.21
+            test "$(git rev-parse HEAD)" = "$APPROVED_0621_COMMIT"
+            git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+            test "$(git rev-parse "$TAG^{commit}")" = "$APPROVED_0621_COMMIT"
+            REF_TYPE=tag
+            REF_NAME="$TAG"
+          fi
           if [ "$REF_TYPE" != tag ] && [ "$VERSION" != '0.6.17' ]; then
             echo 'Build only: this version requires its normal release tag.'
             exit 0
