@@ -91,19 +91,10 @@ foreach (var entry in transportErrors)
     Equal(recovered.Project is not null,true,"recovered response has data");
     Equal(handler.Calls,4,"one request per attempt");
 }
-#if LCARS_NOTION_PRODUCTION
-{
-    var readCount=0;
-    using var client=new NotionProjectClient(()=>{readCount++;return token;});
-    Equal((await client.GetAsync(CancellationToken.None)).State,"not_configured","unapproved production endpoint unavailable");
-    Equal(readCount,0,"unbound build does not inspect Windows credentials");
-}
-#else
 using(var client=new NotionProjectClient(()=>throw new InvalidOperationException("synthetic credential unavailable")))
     Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","configured endpoint still fails closed when credential reader throws");
 using(var client=new NotionProjectClient(()=>null))
     Equal((await client.GetAsync(CancellationToken.None)).State,"auth_required","configured default must not issue HTTP without credential");
-#endif
 Console.WriteLine("PASS native synthetic contract tests (no real network and no private data).");
 
 sealed class FixtureHandler(Func<HttpRequestMessage,HttpResponseMessage> action):HttpMessageHandler

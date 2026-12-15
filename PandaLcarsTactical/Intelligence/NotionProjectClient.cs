@@ -12,9 +12,8 @@ internal sealed class NotionProjectClient : IDisposable
 {
     private const string Source = "https://app.notion.com/p/3f2846adf71081cd8da5cf82ce617922";
 #if LCARS_NOTION_PRODUCTION
-    // Intentionally unbound. Review and pin the dedicated production URI only
-    // after separate authorization. Never substitute the staging URI here.
-    private static readonly Uri? ApprovedEndpoint = null;
+    // This dedicated endpoint was verified from the approved PandaSpeed account.
+    private static readonly Uri ApprovedEndpoint = new Uri("https://pandas-lcars-notion-production.pandanuovo.workers.dev/v1/lcars-project");
 #else
     private static readonly Uri? ApprovedEndpoint = new Uri("https://pandas-lcars-notion-staging.pandanuovo.workers.dev/v1/lcars-project");
 #endif
