@@ -246,3 +246,7 @@
   .pi-layout { --pi-pad: 10px; }
   .pi-connections dl > div { padding: 3px 0; }
 }
+
+.notify-layout .notify-card { grid-column: 1 / -1; align-self: start; }
+.notify-card .pi-primary { margin: 14px 0 0; }
+#notifyState { margin-top: 8px; color: var(--pi-muted); }

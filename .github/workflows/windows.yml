@@ -1,7 +1,7 @@
 name: PandasLcars Windows
 on:
   push:
-    branches: [main, 'feature/0.6.15-spacex-roadster', 'feature/0.6.18-unified-dashboard', 'feature/0.6.19-visual-data', 'feature/0.6.20-acceptance-fixes']
+    branches: [main, 'feature/0.6.15-spacex-roadster', 'feature/0.6.18-unified-dashboard', 'feature/0.6.19-visual-data', 'feature/0.6.20-acceptance-fixes', 'feature/0.6.22-notify-windows-candidate']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -31,6 +31,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Validate evaluated release version before tests
+        shell: pwsh
+        env:
+          CHECKOUT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = & ./tools/Get-LcarsBuildVersion.ps1 -Tag $env:CHECKOUT_TAG
+          & ./tools/Get-LcarsBuildVersion.ps1 -Tag "v$version" | Out-Null
+          try {
+            & ./tools/Get-LcarsBuildVersion.ps1 -Tag 'v0.0.0' | Out-Null
+            throw 'Mismatched tag was not rejected.'
+          } catch {
+            if ($_.Exception.Message -notlike "Tag 'v0.0.0' must match*") { throw }
+          }
+          "LCARS_BUILD_VERSION=$version" >> $env:GITHUB_ENV
       - name: Test production Notion client
         run: dotnet run --project PandaLcarsTactical.Intelligence.Tests -c Release -p:LcarsNotionProduction=true
       - name: Test core behavior
@@ -55,6 +70,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'SpaceX board tests failed' }
           node PandaLcarsTactical.Tests/unified-dashboard.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Unified dashboard tests failed' }
+          node PandaLcarsTactical.Tests/intelligence-preparation.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Intelligence state tests failed' }
           node PandaLcarsTactical.Tests/roadster-ui.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Roadster UI tests failed' }
           node PandaLcarsTactical.Tests/dashboard.test.cjs
@@ -99,9 +116,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $version = $env:LCARS_BUILD_VERSION
           Copy-Item README.md,PandaLcarsTactical/CHANGELOG.md artifacts/app
-          if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}' -ne "v$version") { throw 'Tag and app version must match.' }
+          $publishedApp = Get-Item artifacts/app/PandasLcars.exe
+          if ($publishedApp.VersionInfo.FileVersion -ne "$version.0") { throw 'Published executable version mismatch.' }
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           if (!(Test-Path $compiler)) { choco install innosetup --yes --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' } }
           & $compiler "/DAppVersion=$version" installer/PandasLcars.iss
@@ -124,7 +142,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $version = $env:LCARS_BUILD_VERSION
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
           $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
           New-Item -ItemType Directory -Force $dataDir | Out-Null
@@ -181,7 +199,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $version = $env:LCARS_BUILD_VERSION
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
           $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
           $paths = @('qa-preservation.txt','display.json','quicklaunch.json','eumetsat.key')
@@ -199,15 +217,21 @@ jobs:
           $uninstall = Start-Process -FilePath (Join-Path $appDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
           if ($uninstall.ExitCode -ne 0 -or (Test-Path (Join-Path $appDir 'PandasLcars.exe'))) { throw '0.6.19 upgrade uninstall failed' }
           foreach ($f in $paths) { if ((Get-FileHash (Join-Path $dataDir $f)).Hash -ne $hashes[$f]) { throw "Uninstall changed user data: $f" } }
-      - name: Verify upgrade from the published 0.6.20 installer
+      - name: Verify upgrade from the pinned public stable installer
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $appVersion = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-          $baseline = Join-Path $env:RUNNER_TEMP 'PandasLcars-v0.6.20-Setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/Pandalap-lab/PandasLcars/releases/download/v0.6.20/PandasLcars-Setup.exe' -OutFile $baseline
+          $appVersion = $env:LCARS_BUILD_VERSION
+          # Preserve the 0.6.20 baseline for historical 0.6.21 recovery runs.
+          $baselineVersion = '0.6.20'
           $baselineHash = 'ff359b234ad3583c1fdd2a22a4c730c3feaa598f2822d9a15f04facb52ebd45c'
-          if ((Get-FileHash $baseline -Algorithm SHA256).Hash -ine $baselineHash) { throw 'Published 0.6.20 installer has an unexpected SHA-256.' }
+          if ([version]$appVersion -ge [version]'0.6.22') {
+            $baselineVersion = '0.6.21'
+            $baselineHash = '04fd3ee4e8638ae94ec40dfceac1a1148900638d2874553c81eb2793a601e302'
+          }
+          $baseline = Join-Path $env:RUNNER_TEMP "PandasLcars-v$baselineVersion-Setup.exe"
+          Invoke-WebRequest -Uri "https://github.com/Pandalap-lab/PandasLcars/releases/download/v$baselineVersion/PandasLcars-Setup.exe" -OutFile $baseline
+          if ((Get-FileHash $baseline -Algorithm SHA256).Hash -ine $baselineHash) { throw "Published $baselineVersion installer has an unexpected SHA-256." }
 
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
           $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
@@ -217,20 +241,20 @@ jobs:
 
           $installerArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
           $initial = Start-Process -FilePath $baseline -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
-          if ($initial.ExitCode -ne 0) { throw "Published 0.6.20 installation failed: $($initial.ExitCode)" }
+          if ($initial.ExitCode -ne 0) { throw "Published $baselineVersion installation failed: $($initial.ExitCode)" }
           $app = Join-Path $appDir 'PandasLcars.exe'
-          if ((Get-Item $app).VersionInfo.FileVersion -ne '0.6.20.0') { throw 'Published 0.6.20 executable version mismatch.' }
+          if ((Get-Item $app).VersionInfo.FileVersion -ne "$baselineVersion.0") { throw "Published $baselineVersion executable version mismatch." }
 
           $setup = (Resolve-Path artifacts/PandasLcars-Setup.exe).Path
           $upgrade = Start-Process -FilePath $setup -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
-          if ($upgrade.ExitCode -ne 0) { throw "Upgrade from published 0.6.20 failed: $($upgrade.ExitCode)" }
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade from published $baselineVersion failed: $($upgrade.ExitCode)" }
           if ((Get-Item $app).VersionInfo.FileVersion -ne "$appVersion.0") { throw 'Updated executable version mismatch.' }
           foreach ($file in $files) {
             if ((Get-FileHash (Join-Path $dataDir $file) -Algorithm SHA256).Hash -ne $hashes[$file]) { throw "User data changed: $file" }
           }
 
           $uninstall = Start-Process -FilePath (Join-Path $appDir 'unins000.exe') -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
-          if ($uninstall.ExitCode -ne 0 -or (Test-Path $app)) { throw 'Uninstall after 0.6.20 upgrade failed.' }
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $app)) { throw "Uninstall after $baselineVersion upgrade failed." }
           foreach ($file in $files) {
             if ((Get-FileHash (Join-Path $dataDir $file) -Algorithm SHA256).Hash -ne $hashes[$file]) { throw "Uninstall changed user data: $file" }
           }
@@ -238,7 +262,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $version = $env:LCARS_BUILD_VERSION
           $report = @("Version $version", "Commit $(git rev-parse HEAD)")
           foreach ($name in @('PandasLcars-Setup.exe','PandasLcars-Windows-x64.zip')) {
             $hash = (Get-FileHash (Join-Path artifacts $name) -Algorithm SHA256).Hash.ToLower()

@@ -366,6 +366,10 @@ public sealed partial class MainWindow : Window
                 // 0.6.15: SpaceX Mission Control is handled in the local WebView.
                 // The previous Explorer launch was explicitly retired.
                 break;
+            case "notify":
+                if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("https://pandas-notify-staging.pandanuovo.workers.dev/")))
+                    Send(new { type = "notifyOpenFailed" });
+                break;
             case "photos": case "calendar":
                 var service = Settings.PersonalServices.Available.Single(s => s.Id == action);
                 if (FirefoxLauncher.Find() is not null) await OpenFirefoxAsync(service.Url);
