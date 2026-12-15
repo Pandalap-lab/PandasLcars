@@ -105,8 +105,17 @@ internal sealed class NotionProjectClient : IDisposable
             return new("ok",project);
         }
         catch(OperationCanceledException) when(lifetime.IsCancellationRequested) {return new("cancelled");}
-        catch(OperationCanceledException) {return new("offline");}
-        catch(HttpRequestException) {return new("offline");}
+        catch(OperationCanceledException) {return new("request_timeout");}
+        catch(HttpRequestException error)
+        {
+            return new(error.HttpRequestError switch
+            {
+                HttpRequestError.NameResolutionError => "dns_error",
+                HttpRequestError.SecureConnectionError => "tls_error",
+                HttpRequestError.ProxyTunnelError => "proxy_error",
+                _ => "offline"
+            });
+        }
         catch(JsonException) {return new("invalid_response");}
         catch(InvalidOperationException) {return new("invalid_response");}
         finally {gate.Release();}

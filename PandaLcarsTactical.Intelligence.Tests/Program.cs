@@ -39,6 +39,27 @@ foreach(var c in cases)
     using var client=new NotionProjectClient(()=>token,handler);
     Equal((await client.GetAsync(CancellationToken.None)).State,"offline","network unavailable");
 }
+var transportErrors = new (HttpRequestError Error, string Expected)[]
+{
+    (HttpRequestError.NameResolutionError, "dns_error"),
+    (HttpRequestError.SecureConnectionError, "tls_error"),
+    (HttpRequestError.ProxyTunnelError, "proxy_error")
+};
+foreach (var entry in transportErrors)
+{
+    var handler = new FixtureHandler(_ => throw new HttpRequestException(entry.Error, "synthetic transport error"));
+    using var client = new NotionProjectClient(() => token, handler);
+    var result = await client.GetAsync(CancellationToken.None);
+    Equal(result.State, entry.Expected, "transport diagnostic");
+    Equal(result.Project is null, true, "transport failure has no project data");
+}
+{
+    var handler = new FixtureHandler(_ => throw new TaskCanceledException("synthetic request timeout"));
+    using var client = new NotionProjectClient(() => token, handler);
+    var result = await client.GetAsync(CancellationToken.None);
+    Equal(result.State, "request_timeout", "native request timeout");
+    Equal(result.Project is null, true, "timeout has no project data");
+}
 {
     var handler=new FixtureHandler(_=>throw new InvalidOperationException("must not call"));
     using var client=new NotionProjectClient(()=>null,handler);
