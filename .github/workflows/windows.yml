@@ -10,6 +10,10 @@ on:
         description: Rebuild and publish the approved v0.6.21 tag
         type: boolean
         default: false
+      publish_0621_draft:
+        description: Publish the v0.6.21 draft using already verified Windows artifacts
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -17,6 +21,7 @@ env:
   RELEASE_0621_RECOVERY: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_0621 }}
 jobs:
   windows:
+    if: github.event_name != 'workflow_dispatch' || !inputs.publish_0621_draft
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -328,3 +333,47 @@ jobs:
             fi
           fi
           gh release create "$TAG" artifacts/* --verify-tag --title "PandasLcars $TAG" --notes-file "docs/release-$VERSION.md"
+  publish-0621-draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_0621_draft && !inputs.publish_0621
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: PandasLcars-stable-release
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERIFIED_RUN: '49630045312'
+      VERIFIED_ARTIFACT: '16923617231'
+      APPROVED_DRAFT: '483778518'
+      TAG: v0.6.21
+    steps:
+      - name: Fetch and verify the tested Windows artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" | jq -e --arg sha "$APPROVED_0621_COMMIT" '.object.type == "commit" and .object.sha == $sha'
+          gh api "repos/$GH_REPO/actions/runs/$VERIFIED_RUN/jobs" | jq -e 'any(.jobs[]; .name == "windows" and .conclusion == "success" and any(.steps[]; .name == "Verify upgrade from the published 0.6.20 installer" and .conclusion == "success"))'
+          gh api "repos/$GH_REPO/actions/artifacts/$VERIFIED_ARTIFACT" | jq -e --argjson run "$VERIFIED_RUN" '.name == "PandasLcars-Windows-x64" and .workflow_run.id == $run and .expired == false and .digest == "sha256:a31c86868a6900cf1ef7b0cc633006b3ce85b0e6adb8427c12af2150450d38c2"'
+          gh run download "$VERIFIED_RUN" --name PandasLcars-Windows-x64 --dir verified
+          cd verified
+          diff -u <(printf '%s\n' PandasLcars-Setup.exe PandasLcars-Windows-x64.zip SHA256SUMS.txt) <(find . -maxdepth 1 -type f -printf '%f\n' | sort)
+          sha256sum --check SHA256SUMS.txt
+      - name: Attach the verified artifacts and publish the draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/$APPROVED_DRAFT" | jq -e --arg tag "$TAG" '.tag_name == $tag and .draft and (.prerelease | not) and (.assets | length == 0)'
+          gh release upload "$TAG" verified/PandasLcars-Setup.exe verified/PandasLcars-Windows-x64.zip verified/SHA256SUMS.txt
+          (
+            cd verified
+            sha256sum PandasLcars-Setup.exe PandasLcars-Windows-x64.zip SHA256SUMS.txt
+          ) > verified-sums.txt
+          gh api "repos/$GH_REPO/releases/$APPROVED_DRAFT" > draft.json
+          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft and (.prerelease | not) and (.assets | length == 3)' draft.json
+          jq -r '.assets[] | select(.state == "uploaded" and .size > 0) | "\(.digest | sub("^sha256:"; ""))  \(.name)"' draft.json > uploaded-sums.txt
+          diff -u <(sort verified-sums.txt) <(sort uploaded-sums.txt)
+          gh release edit "$TAG" --draft=false --latest
