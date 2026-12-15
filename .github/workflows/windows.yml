@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Test production Notion client
+        run: dotnet run --project PandaLcarsTactical.Intelligence.Tests -c Release -p:LcarsNotionProduction=true
       - name: Test core behavior
         run: dotnet run --project PandaLcarsTactical.Tests -c Release
       - name: Test EUMETSAT raw data and API security
@@ -48,8 +50,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Feature UI tests failed' }
           node PandaLcarsTactical.Tests/iss-review.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'ISS review tests failed' }
-      - name: Build Windows x64
-        run: dotnet publish PandaLcarsTactical/PandaLcarsTactical.csproj -c Release -p:Platform=x64 -o artifacts/app
+      - name: Build Windows x64 with production Notion configuration
+        run: dotnet publish PandaLcarsTactical/PandaLcarsTactical.csproj -c Release -p:Platform=x64 -p:LcarsNotionProduction=true -o artifacts/app
       - name: Second visual and behavior check on published build
         shell: pwsh
         run: |
@@ -182,6 +184,41 @@ jobs:
           $uninstall = Start-Process -FilePath (Join-Path $appDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
           if ($uninstall.ExitCode -ne 0 -or (Test-Path (Join-Path $appDir 'PandasLcars.exe'))) { throw '0.6.19 upgrade uninstall failed' }
           foreach ($f in $paths) { if ((Get-FileHash (Join-Path $dataDir $f)).Hash -ne $hashes[$f]) { throw "Uninstall changed user data: $f" } }
+      - name: Verify upgrade from the published 0.6.20 installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appVersion = ([xml](Get-Content PandaLcarsTactical/PandaLcarsTactical.csproj)).Project.PropertyGroup.Version
+          $baseline = Join-Path $env:RUNNER_TEMP 'PandasLcars-v0.6.20-Setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/Pandalap-lab/PandasLcars/releases/download/v0.6.20/PandasLcars-Setup.exe' -OutFile $baseline
+          $baselineHash = 'ff359b234ad3583c1fdd2a22a4c730c3feaa598f2822d9a15f04facb52ebd45c'
+          if ((Get-FileHash $baseline -Algorithm SHA256).Hash -ine $baselineHash) { throw 'Published 0.6.20 installer has an unexpected SHA-256.' }
+
+          $appDir = Join-Path $env:LOCALAPPDATA 'Programs/PandasLcars'
+          $dataDir = Join-Path $env:LOCALAPPDATA 'PandaLcarsTactical'
+          $files = @('qa-preservation.txt', 'display.json', 'quicklaunch.json', 'eumetsat.key')
+          $hashes = @{}
+          foreach ($file in $files) { $hashes[$file] = (Get-FileHash (Join-Path $dataDir $file) -Algorithm SHA256).Hash }
+
+          $installerArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
+          $initial = Start-Process -FilePath $baseline -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
+          if ($initial.ExitCode -ne 0) { throw "Published 0.6.20 installation failed: $($initial.ExitCode)" }
+          $app = Join-Path $appDir 'PandasLcars.exe'
+          if ((Get-Item $app).VersionInfo.FileVersion -ne '0.6.20.0') { throw 'Published 0.6.20 executable version mismatch.' }
+
+          $setup = (Resolve-Path artifacts/PandasLcars-Setup.exe).Path
+          $upgrade = Start-Process -FilePath $setup -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade from published 0.6.20 failed: $($upgrade.ExitCode)" }
+          if ((Get-Item $app).VersionInfo.FileVersion -ne "$appVersion.0") { throw 'Updated executable version mismatch.' }
+          foreach ($file in $files) {
+            if ((Get-FileHash (Join-Path $dataDir $file) -Algorithm SHA256).Hash -ne $hashes[$file]) { throw "User data changed: $file" }
+          }
+
+          $uninstall = Start-Process -FilePath (Join-Path $appDir 'unins000.exe') -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $app)) { throw 'Uninstall after 0.6.20 upgrade failed.' }
+          foreach ($file in $files) {
+            if ((Get-FileHash (Join-Path $dataDir $file) -Algorithm SHA256).Hash -ne $hashes[$file]) { throw "Uninstall changed user data: $file" }
+          }
       - name: Verify exact installer integrity and report signing status
         shell: pwsh
         run: |
