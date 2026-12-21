@@ -17,7 +17,7 @@ public sealed class WebViewBrowser : IEmbeddedBrowser
     public event Action<string>? StatusChanged;
     public async Task InitializeAsync()
     {
-        var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "TacticalBrowser");
+        var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "TacticalBrowser");
         await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateWithOptionsAsync(null, profile, null));
         if (disposed) return;
         var core = web.CoreWebView2;

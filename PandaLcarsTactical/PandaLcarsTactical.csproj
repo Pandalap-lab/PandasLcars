@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.6.21</Version>
-    <AssemblyVersion>0.6.21.0</AssemblyVersion>
-    <FileVersion>0.6.21.0</FileVersion>
+    <Version>0.6.24</Version>
+    <AssemblyVersion>0.6.24.0</AssemblyVersion>
+    <FileVersion>0.6.24.0</FileVersion>
     <ApplicationIcon>Assets\panda-spock.ico</ApplicationIcon>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
@@ -23,11 +23,17 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(LcarsNotionProduction)' == 'true'">
+  <PropertyGroup Condition="'$(LcarsNotionProduction)' == 'true' And '$(LcarsNotifyStaging)' != 'true'">
     <DefineConstants>$(DefineConstants);LCARS_NOTION_PRODUCTION</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(LcarsPrivateAcceptanceBuild)' == 'true'">
     <DefineConstants>$(DefineConstants);LCARS_PRIVATE_ACCEPTANCE_BUILD</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LcarsNotifyStaging)' == 'true'">
+    <DefineConstants>$(DefineConstants);LCARS_NOTIFY_STAGING</DefineConstants>
+    <Version>0.6.24-projects.test.1</Version>
+    <AssemblyVersion>0.6.24.0</AssemblyVersion>
+    <FileVersion>0.6.24.0</FileVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260804001" />
@@ -40,4 +46,7 @@
     <Content Include="Assets\PureHDF-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\Web\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-<ItemGroup><PackageReference Include="CosineKitty.AstronomyEngine" Version="2.1.19" /></ItemGroup></Project>
+<ItemGroup><PackageReference Include="CosineKitty.AstronomyEngine" Version="2.1.19" /></ItemGroup>  <ItemGroup Condition="'$(LcarsNotifyStaging)' != 'true'">
+    <Content Remove="Assets\Web\project-register.snapshot.json" />
+  </ItemGroup>
+</Project>

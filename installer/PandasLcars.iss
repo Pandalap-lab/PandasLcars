@@ -1,10 +1,15 @@
 #ifndef AppVersion
-  #define AppVersion "0.6.14"
+  #define AppVersion "0.6.24"
 #endif
 [Setup]
 AppId={{14879574-8B63-46B1-9669-6E8293A87C88}
 AppName=PandasLcars
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
+VersionInfoTextVersion={#AppVersion}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoDescription=PandasLcars Windows Setup
 AppPublisher=Pandalap-lab
 AppPublisherURL=https://github.com/Pandalap-lab/PandasLcars
 DefaultDirName={localappdata}\Programs\PandasLcars

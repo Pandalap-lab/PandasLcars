@@ -14,7 +14,7 @@ public sealed class UpdateClient
     public UpdateClient(HttpClient http, string? updatesDirectory = null)
     {
         this.http = http;
-        this.updatesDirectory = updatesDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "Updates");
+        this.updatesDirectory = updatesDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "Updates");
     }
     public static UpdateRelease? Parse(string json, Version current)
     {

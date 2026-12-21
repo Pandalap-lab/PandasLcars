@@ -7,7 +7,7 @@ namespace PandaLcarsTactical.Settings;
 public sealed record MonitorChoice(string Id, string Name, int X, int Y, int Width, int Height, bool Primary);
 public sealed class DisplaySettings
 {
-    private readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "display.json");
+    private readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "display.json");
     public string? MonitorId { get; private set; }
     public bool Fullscreen { get; private set; } = true;
     public string? Warning { get; private set; }

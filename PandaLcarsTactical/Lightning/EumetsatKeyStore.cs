@@ -5,7 +5,7 @@ public sealed record EumetsatCredentials(string Key, string Secret);
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class EumetsatKeyStore
 {
-    private readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "eumetsat.key");
+    private readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "eumetsat.key");
     public EumetsatCredentials? Read()
     {
         if (!File.Exists(path)) return null;

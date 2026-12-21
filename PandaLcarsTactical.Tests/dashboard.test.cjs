@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>{
 });
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({headless:true,channel:'msedge',args:process.env.CI ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []});
+ const browser=await chromium.launch({headless:true,...(process.env.PANDA_BROWSER_EXECUTABLE?{executablePath:process.env.PANDA_BROWSER_EXECUTABLE}:{channel:'msedge'}),args:process.env.CI ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []});
  try {
   const context=await browser.newContext({viewport:{width:1500,height:940}}),page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -142,7 +142,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#lightningOpen').click();
   assert(await page.evaluate(()=>testSent.some(x=>x.type==='lightning'&&x.place.name==='Wien')));
   console.log('PASS EARTH lighting, target mode and external lightning request');
-  for(const action of ['tactical','system','maps','photos','calendar','power']) {
+  for(const action of ['tactical','system','maps','calendar','power']) {
    await page.locator('[data-action="'+action+'"]').click();
    assert(await page.evaluate(action=>testSent.some(x=>x.type==='menu'&&x.action===action),action));
   }
@@ -305,6 +305,7 @@ const server=http.createServer((req,res)=>{
 
   await page.locator('[data-action="web"]').click();
   assert(await page.locator('#pandaIntelligence').isVisible());
+  await page.locator('#pandaIntelligence .pi-secondary summary').click();
   await page.locator('#piPortal').click();
   assert(await page.evaluate(()=>testSent.some(m=>m.type==='menu'&&m.action==='web')));
   await page.locator('[data-action="tactical"]').click();

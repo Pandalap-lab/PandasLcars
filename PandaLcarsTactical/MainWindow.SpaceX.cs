@@ -37,7 +37,7 @@ public sealed partial class MainWindow
         try
         {
             var service = spaceXService ??= new SpaceXService(http,
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical"));
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name));
             var result = await service.GetAsync(lifetime.Token);
             Send(new { type = "spacexLaunches", requestId, result.Launches, result.RecentLaunches, result.FetchedAt,
                 result.Stale, result.Error, result.RetryAt });

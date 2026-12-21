@@ -25,7 +25,7 @@ public sealed class WaterLevelView : IDisposable
         {
             if (!ready)
             {
-                var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "WaterLevel");
+                var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "WaterLevel");
                 await View.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateWithOptionsAsync(null, profile, null));
                 if (disposed) return;
                 var core = View.CoreWebView2;

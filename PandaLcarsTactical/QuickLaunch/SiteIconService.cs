@@ -15,7 +15,7 @@ public sealed class SiteIconService
     private readonly Dictionary<string, (DateTimeOffset At, string? Data)> memory = new();
     public SiteIconService(string? cacheDirectory = null, HttpMessageHandler? handler = null)
     {
-        directory = cacheDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "SiteIcons");
+        directory = cacheDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "SiteIcons");
         http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(12) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("PandasLcars/0.6.8 (+https://github.com/Pandalap-lab/PandasLcars)");
     }

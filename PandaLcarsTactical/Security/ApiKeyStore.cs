@@ -7,7 +7,7 @@ namespace PandaLcarsTactical.Security;
 public sealed class ApiKeyStore
 {
     private readonly string path = Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "kachelmann.key");
+        Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "kachelmann.key");
     public bool HasKey => File.Exists(path);
     public void Save(string key)
     {

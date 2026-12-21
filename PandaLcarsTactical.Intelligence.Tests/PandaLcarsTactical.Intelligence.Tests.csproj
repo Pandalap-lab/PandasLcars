@@ -4,4 +4,5 @@
     <DefineConstants>$(DefineConstants);LCARS_NOTION_PRODUCTION</DefineConstants>
   </PropertyGroup>
   <ItemGroup><Compile Include="..\PandaLcarsTactical\Intelligence\NotionProjectClient.cs" Link="NotionProjectClient.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="..\PandaLcarsTactical\Intelligence\NotionRegisterClient.cs" Link="NotionRegisterClient.cs"/></ItemGroup>
 </Project>

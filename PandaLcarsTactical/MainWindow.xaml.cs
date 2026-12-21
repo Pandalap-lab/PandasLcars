@@ -12,10 +12,13 @@ using PandaLcarsTactical.QuickLaunch;
 namespace PandaLcarsTactical;
 public sealed partial class MainWindow : Window
 {
+#if LCARS_NOTION_PRODUCTION
+    private readonly Intelligence.NotionRegisterClient notionRegister = new();
+#endif
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(25) };
     private readonly IWeatherProvider provider;
     private readonly ApiKeyStore keys = new();
-    private readonly Settings.PersonalServices services = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "services.json"));
+    private readonly Settings.PersonalServices services = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "services.json"));
     private readonly SystemInfo.SystemMonitor systemMonitor = new();
     private readonly SemaphoreSlim monitorLock = new(1, 1);
     private CancellationTokenSource? weatherRequest, searchRequest;
@@ -23,7 +26,7 @@ public sealed partial class MainWindow : Window
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const string Origin = "https://panda.local";
-    private readonly LinkStore links = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "quicklaunch.json"));
+    private readonly LinkStore links = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "quicklaunch.json"));
     private readonly SystemInfo.ActivityStatus activity = new();
     private TacticalBrowserView? tacticalBrowser;
     private AppWindowPresenter? portalPreviousPresenter;
@@ -80,6 +83,14 @@ public sealed partial class MainWindow : Window
         {
             closed = true; weatherRequest?.Cancel(); searchRequest?.Cancel();
             lifetime.Cancel(); notionProject.Dispose(); internetTimer.Stop(); internetHttp.Dispose();
+#if LCARS_NOTION_PRODUCTION
+            notionRegister.Dispose();
+#endif
+#if LCARS_NOTIFY_STAGING
+            notifyClient.Dispose();
+#else
+            notifyInboxClient.Dispose();
+#endif
             waterTimer.Stop(); waterLevel?.Dispose();
             activityTimer.Stop(); displayTimer.Stop(); tacticalBrowser?.Dispose();
             Dashboard.Close(); http.Dispose();
@@ -92,11 +103,13 @@ public sealed partial class MainWindow : Window
         initialized = true;
         try
         {
-            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "WebView");
+            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "WebView");
+#if !LCARS_NOTIFY_STAGING
             // Explicit opt-in for side-by-side development checks. Production
             // retains its existing profile and user preferences across updates.
             if (Environment.GetEnvironmentVariable("PANDAS_WEBVIEW_TEST_PROFILE") is { Length: > 0 } testProfile)
                 profile = Path.GetFullPath(testProfile);
+#endif
             await Dashboard.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateWithOptionsAsync(null, profile, null));
             if (closed) return;
             var core = Dashboard.CoreWebView2 ?? throw new IOException("Browserprofil ist noch belegt. Alle PandasLcars-Fenster schließen und erneut starten.");
@@ -136,7 +149,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             StartupStatus.Text = "WebView2 konnte nicht starten (" + ex.HResult.ToString("X8") + "). " + ex.Message + "\nPandasLcars schließen und erneut starten.";
-            try { Settings.AtomicFile.Write(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PandaLcarsTactical", "startup-error.txt"), ex.ToString()); } catch { }
+            try { Settings.AtomicFile.Write(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), global::PandaLcarsTactical.Settings.LocalProfile.Name, "startup-error.txt"), ex.ToString()); } catch { }
         }
     }
     private async Task CheckInternetAsync()
@@ -187,6 +200,49 @@ public sealed partial class MainWindow : Window
                     displayTimer.Stop(); PlaceOnMonitor(); SendDisplay(); break;
                 case "menu": await OpenMenuAsync(message.GetProperty("action").GetString() ?? "", message); break;
                 case "notionProjectRead": await SendNotionProjectAsync(message, args.Source); break;
+                case "projectRegisterRead":
+                    if (args.Source != Origin + "/Web/index.html" || sender.Source != args.Source ||
+                        !Guid.TryParseExact(id, "D", out _) || message.EnumerateObject().Count() != 2) break;
+#if LCARS_NOTION_PRODUCTION
+                    var register = await notionRegister.ReadAsync(lifetime.Token);
+                    if (Dashboard.CoreWebView2?.Source == args.Source)
+                        Send(new { type = "projectRegisterResult", id, state = register.State, data = register.Data });
+#else
+                    Send(new { type = "projectRegisterResult", id, state = "not_configured" });
+#endif
+                    break;
+                case "projectRegisterSnapshotRead":
+                    if (args.Source != Origin + "/Web/index.html" || sender.Source != args.Source ||
+                        !Guid.TryParseExact(id, "D", out _) || message.EnumerateObject().Count() != 2) break;
+#if LCARS_NOTION_PRODUCTION
+                    var snapshot = Intelligence.NotionRegisterSnapshot.Read();
+                    Send(new { type = "projectRegisterSnapshotResult", id, state = snapshot.State, data = snapshot.Data });
+#else
+                    Send(new { type = "projectRegisterSnapshotResult", id, state = "not_configured" });
+#endif
+                    break;
+                case "openProjectNotion":
+                    if (args.Source == Origin + "/Web/index.html" && sender.Source == args.Source &&
+                        message.TryGetProperty("url", out var linkValue) && linkValue.ValueKind == JsonValueKind.String &&
+                        linkValue.GetString() is { } rawLink &&
+                        (rawLink == "https://www.notion.so/" || System.Text.RegularExpressions.Regex.IsMatch(rawLink, @"\Ahttps://app\.notion\.com/p/[a-fA-F0-9]{32}\z")) &&
+                        Uri.TryCreate(rawLink, UriKind.Absolute, out var notionLink))
+                    {
+                        if (!await Windows.System.Launcher.LaunchUriAsync(notionLink))
+                            Send(new { type = "notice", message = "Notion konnte nicht geöffnet werden.", error = true });
+                    }
+                    break;
+#if LCARS_NOTIFY_STAGING
+                case "notifyStagingInbox":
+                case "notifyStagingPair":
+                case "notifyStagingRead":
+                    await HandleNotifyStagingAsync(messageType, message, args.Source, id);
+                    break;
+#else
+                case "notifyInboxRead":
+                    await HandleReadOnlyNotifyAsync(args.Source, id);
+                    break;
+#endif
                 case "spacexLaunches": await SendSpaceXLaunchesAsync(message); break;
                 case "geoSphereQuakes": await SendGeoSphereQuakesAsync(); break;
                 case "spacexTelemetry": await SendStarshipTelemetryAsync(message); break;
@@ -208,8 +264,12 @@ public sealed partial class MainWindow : Window
                     try { Send(new { type = "issOrbit", data = await (issOrbit ??= new IssOrbitService(http)).GetAsync() }); }
                     catch { Send(new { type = "issOrbit", error = "Bahndaten nicht verfügbar" }); }
                     break;
+#if LCARS_NOTIFY_STAGING
+                case "updateCheck": case "updateDownload": Send(new { type = "update", state = "current", message = "PRIVATER TESTBUILD - KEINE UPDATES" }); break;
+#else
                 case "updateCheck": await CheckUpdateAsync(); break;
                 case "updateDownload": await DownloadUpdateAsync(); break;
+#endif
                 case "services": SendServices(); break;
                 case "serviceOpen":
                     var service = Settings.PersonalServices.Available.FirstOrDefault(s => s.Id == message.GetProperty("serviceId").GetString());
@@ -365,6 +425,14 @@ public sealed partial class MainWindow : Window
             case "data":
                 // 0.6.15: SpaceX Mission Control is handled in the local WebView.
                 // The previous Explorer launch was explicitly retired.
+                break;
+            case "notify":
+#if LCARS_NOTIFY_STAGING
+                Send(new { type = "notifyOpenFailed" });
+#else
+                if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("https://pandas-notify-staging.pandanuovo.workers.dev/")))
+                    Send(new { type = "notifyOpenFailed" });
+#endif
                 break;
             case "photos": case "calendar":
                 var service = Settings.PersonalServices.Available.Single(s => s.Id == action);

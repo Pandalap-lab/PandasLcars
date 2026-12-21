@@ -1,26 +1,167 @@
 import {createProjectUI} from './project-ui.mjs';
+import {createRegistry,registryMarkup} from './project-register.mjs';
+import {createNotifyStagingUI} from './notify-staging.mjs';
+import {createNotifyInboxUI} from './notify-inbox.mjs';
 import {feeds,parseQuakes,parseNoaa,ageState,parseAurora,parseVolcanoes,parseGeoSphereText,mergeEarthEvents,auroraStyle} from './earth-pulse-data.mjs';
 const $=id=>document.getElementById(id), dash=document.querySelector('.dashboard');
 const tactical=[...dash.querySelectorAll(':scope > .tactical,:scope > .right,:scope > .bottom,:scope > .insignia')];
-const titles={tactical:'TACTICAL',data:'SPACEX',web:'INTELLIGENCE','earth-pulse':'EARTH PULSE'};
+const titles={tactical:'TACTICAL',data:'SPACEX',web:'INTELLIGENCE',notify:'NOTIFY','earth-pulse':'EARTH PULSE'};
 const view=(id,cls,markup)=>{const node=document.createElement('section');node.id=id;node.className=cls;node.hidden=true;node.innerHTML=markup;dash.append(node);return node;};
 const earth=view('earthPulse','lcars-workspace ep-layout',`<header class="lcars-content-title"><h1>EARTH PULSE</h1><small>PLANET MONITOR // ERDBEBEN // SONNENAKTIVITÄT // UMWELT</small></header>
 <section class="panel ep-map"><div class="ep-map-stage"><div id="epGlobe" aria-label="Interaktiver Erdglobus"></div><p id="epMapStatus" role="status">Warte auf USGS-Daten</p><p id="epMapScale" role="status">ERDANSICHT</p><div class="map-controls"><button id="epZoomIn">ZOOM +</button><button id="epZoomOut">ZOOM −</button><button id="epCenter">CENTER</button><button id="epVienna">WIEN</button><button id="epRefresh">AKTUALISIEREN</button><button id="epRotate" aria-pressed="true">DREHUNG AN</button></div><aside id="epAuroraLegend" class="ep-aurora-legend" hidden>NOAA OVATION · Rasterwert (Anzeige)<div class="ep-aurora-colors"><span><i style="background:#20ff78"></i>5–19</span><span><i style="background:#a0ff3a"></i>20–39</span><span><i style="background:#ffc333"></i>40–69</span><span><i style="background:#ff3e41"></i>70–100</span></div>0–4 ausgeblendet · Prognose</aside><div id="epInfo" class="ep-info" role="status" hidden></div></div><div class="ep-layers"><h2>DATENEBENEN</h2><button id="epQuakes" aria-pressed="true">USGS</button><button id="epGeo" aria-pressed="true">GEOSPHERE AT</button><button id="epSolar" aria-pressed="true">SONNENAKTIVITÄT</button><button id="epAurora" aria-pressed="false">POLARLICHT</button><button id="epVolcano" aria-pressed="false">VULKANE</button><button disabled>WALDBRÄNDE</button><button disabled>LUFTQUALITÄT</button></div></section>
 <aside class="ep-side"><section class="panel"><h2>ERDBEBEN · 24H</h2><div class="lcars-content"><strong id="epCount">–</strong><p>M ≥ 2,5 · weltweit</p><p id="epLargest">Keine Daten</p><div id="epDistribution" aria-label="Magnitudenverteilung"></div><p id="epQuakeStatus" class="lcars-muted" role="status">USGS · wartet</p></div></section><section class="panel" id="epSolarPanel"><h2>SONNENWIND</h2><div class="lcars-content"><div class="ep-data-row">Geschwindigkeit <b id="epSpeed">– km/s</b></div><div class="ep-data-row">Protonendichte <b id="epDensity">– p/cm³</b></div><div class="ep-data-row">Bz (GSM) <b id="epBz">– nT</b></div><p id="epWindStatus" class="lcars-muted">NOAA · wartet</p><p id="epMagStatus" class="lcars-muted"></p></div></section><section class="panel" id="epKpPanel"><h2>GEOMAGNETIK</h2><div class="lcars-content"><strong id="epKp">Kp –</strong><p>Planetarer Kp-Index (3 Stunden)</p><p id="epGeomagneticState">Keine Messwerte</p><progress id="epKpGauge" max="9" value="0" aria-label="Kp-Index"></progress><p id="epKpStatus" class="lcars-muted">NOAA · wartet</p></div></section></aside>
 <div class="lcars-lower"><section class="panel"><h2>EREIGNISSE · USGS / GEOSPHERE</h2><div class="lcars-content"><ol id="epEvents"></ol><p id="epGeoCount">GeoSphere · Alpenraum: –</p><ol id="epGeoEvents" class="ep-geo-events"></ol><p id="epEmpty">Keine Erdbebendaten geladen.</p></div></section><section class="panel"><h2>DATENQUELLEN</h2><div class="lcars-content"><p>USGS · M2,5+ / 24h · GeoJSON</p><p id="epGeoStatus">GeoSphere Austria · Alpenraum (24h) · wartet</p><p>NOAA SWPC · RTSW / Kp</p><p id="epAuroraStatus">Polarlicht · NOAA OVATION · aus</p><p id="epVolcanoStatus">Vulkane · USGS USA · aus</p><p>Stand in Wiener Ortszeit. Globus: Natural Earth (lokal); Nahzoom: OpenStreetMap (Online-Detailkarte, kein Satelliten-Livebild).</p><p class="lcars-muted">Waldbrände und Luftqualität sind noch nicht angebunden. Kein amtliches Warnsystem.</p></div></section></div>`);
-const intelligence=view('pandaIntelligence','lcars-workspace pi-layout',`<header class="lcars-content-title"><h1>PANDAs INTELLIGENCE</h1><small>KONVERSATION // ASSISTENT // PROJEKTE // WERKZEUGE</small></header><section class="panel pi-main"><h2>KI KOMMANDOZENTRALE</h2><div class="pi-chat" id="piHistory"><p>Willkommen, Panda.</p><p>Lokaler Entwurfsmodus. Es werden keine Texte gesendet. Für Live-Projektstände und KI-Antworten fehlt noch die Verbindung.</p></div><form id="piForm"><textarea id="piPrompt" maxlength="4000" aria-label="Anfrage" placeholder="Was möchtest du wissen?" required></textarea><div class="pi-actions"><button type="submit">ENTWURF ABLEGEN</button><button id="piClear" type="button">NEUER CHAT</button><button id="piPortal" type="button">PANDANUOVO ÖFFNEN</button></div></form></section><aside class="pi-side"><section class="panel"><h2>MCP WERKZEUGE</h2><div class="lcars-content"><ul><li>Projektstatus · als Lesezugriff vorgesehen</li><li>Quellenstatus · als Lesezugriff vorgesehen</li><li>Web und Dateien · nicht verbunden</li><li>Änderungen und Versand · nicht vorgesehen</li></ul></div></section><section class="panel"><h2>PROJEKTE</h2><div class="lcars-content"><p id="piProjectTitle">LCARS Dashboard</p><p id="piProjectStatus" role="status">Notion nicht verbunden</p><p id="piProjectNext">Kein bestätigter Live-Stand</p></div></section><section class="panel"><h2>SYSTEMSTATUS</h2><div class="lcars-content"><p>● Lokaler Entwurf bereit</p><p>○ KI-Engine nicht verbunden</p><p>○ MCP nicht verbunden</p><p id="piNotionState">○ Notion nicht verbunden</p></div></section></aside><div class="lcars-lower"><section class="panel"><h2>QUELLEN</h2><div class="lcars-content"><p id="piProjectSource">Notion · kein aktueller Abruf</p></div></section><section class="panel"><h2>SCHNELLZUGRIFF / AKTIVITÄT</h2><div class="lcars-content"><p id="piActivity">Keine Entwürfe in dieser Sitzung.</p><button id="piIdea">IDEEN &amp; PLANUNG</button></div></section></div>`);
+const intelligence=view('pandaIntelligence','lcars-workspace pi-layout pi-register-layout',`
+<header class="pi-heading">
+  <div><h1>PANDAs Intelligence</h1><small>04 // PROJEKTE UND RELEASES</small></div><p id="registrySource" role="status">Noch keine Projektliste geladen</p>
+
+</header>
+${registryMarkup}
+<details class="pi-secondary"><summary>Lokale Entwürfe und Verbindungen</summary>
+<button id="piPortal" type="button">PandaNuovo öffnen</button>
+<div class="pi-secondary-grid">
+<section class="panel pi-main" aria-labelledby="piDraftHeading">
+  <header class="pi-card-heading">
+    <h2 id="piDraftHeading">Lokale Entwürfe</h2>
+    <p id="piActivity" role="status">0 Entwürfe</p>
+  </header>
+  <div class="pi-chat" id="piHistory" role="region" aria-label="Entwurfsverlauf" tabindex="0">
+    <div class="pi-intro">
+      <p>Willkommen, Panda.</p>
+      <p>Deine Entwürfe bleiben in dieser Sitzung. Sie werden nicht gesendet.</p>
+    </div>
+  </div>
+  <form id="piForm">
+    <label for="piPrompt">Dein Entwurf</label>
+    <textarea id="piPrompt" maxlength="4000" placeholder="Was möchtest du festhalten?" required></textarea>
+    <div class="pi-actions">
+      <button id="piIdea" type="button">Planungsvorlage</button>
+      <button id="piClear" type="button">Sitzung leeren</button>
+      <button class="pi-primary" type="submit">Entwurf ablegen</button>
+    </div>
+  </form>
+</section>
+<aside class="pi-side" aria-label="Projekt und Verbindungen">
+  <section class="panel pi-project" aria-labelledby="piProjectHeading">
+    <header class="pi-card-heading"><h2 id="piProjectHeading">Projektstand</h2></header>
+    <div class="pi-project-body">
+      <h3 id="piProjectTitle">LCARS Dashboard</h3>
+      <p id="piProjectStatus" role="status">Notion nicht verbunden</p>
+      <h4>Nächster Schritt</h4>
+      <p id="piProjectNext" tabindex="0">Kein bestätigter Projektabruf</p>
+    </div>
+    <p id="piProjectSource">Notion · kein aktueller Abruf</p>
+  </section>
+  <section class="panel pi-connections" aria-labelledby="piConnectionsHeading">
+    <header class="pi-card-heading"><h2 id="piConnectionsHeading">Verbindungen</h2></header>
+    <dl>
+      <div><dt>Notion</dt><dd id="piNotionState" data-state="idle">Kein bestätigter Abruf</dd></div>
+      <div><dt>KI-Engine</dt><dd>Nicht verbunden</dd></div>
+      <div><dt>MCP</dt><dd>Nicht verbunden</dd></div>
+    </dl>
+  </section>
+</aside></div></details>`);
+const notifyView=view('pandaNotify','lcars-workspace pi-layout notify-layout',`<header class="pi-heading"><h1>PANDA Notify</h1></header>
+<section class="panel notify-card" aria-labelledby="notifyHeading">
+  <header class="pi-card-heading"><h2 id="notifyHeading">Benachrichtigungen</h2></header>
+  <div id="notifyBrowserFallback" class="pi-chat">
+    <p>Nachrichten und Geräteeinstellungen findest du in PANDA Notify.</p>
+    <button id="notifyOpen" class="pi-primary" type="button">PANDA Notify im Browser öffnen</button>
+    <p id="notifyState" role="status" hidden></p>
+  </div>
+  <div id="notifyNative" class="notify-staging" hidden>
+    <div class="notify-toolbar">
+      <p id="notifyNativeStatus" role="status">PANDA Notify wird geladen …</p>
+      <button id="notifyNativeRefresh" type="button">Aktualisieren</button>
+    </div>
+    <section id="notifyNativeInbox" aria-labelledby="notifyNativeHeading" hidden>
+      <div class="notify-toolbar">
+        <h3 id="notifyNativeHeading">Posteingang</h3>
+        <span id="notifyNativeUnread" aria-live="polite"></span>
+      </div>
+      <p id="notifyNativeEmpty" hidden>Keine Nachrichten vorhanden.</p>
+      <ol id="notifyNativeMessages" class="notify-inbox-messages" aria-label="Nachrichten"></ol>
+    </section>
+  </div>
+  <div id="notifyStaging" class="notify-staging" hidden>
+    <div class="notify-toolbar">
+      <p id="notifyStagingStatus" role="status">Privates Staging</p>
+      <button id="notifyRefresh" type="button">Aktualisieren</button>
+    </div>
+    <form id="notifyPair" hidden>
+      <label>Gerätename <input name="name" maxlength="50" value="LCARS PandaSpeed" required></label>
+      <label>Testgeräteplatz
+        <select name="slot"><option value="4">Windows-Laptop 1</option><option value="5">Windows-Laptop 2</option></select>
+      </label>
+      <label>Kopplungscode <input name="code" type="password" maxlength="128" autocomplete="off" required></label>
+      <button class="pi-primary" type="submit">Testgerät koppeln</button>
+    </form>
+    <section id="notifyInbox" aria-labelledby="notifyInboxTitle" hidden>
+      <div class="notify-toolbar">
+        <h3 id="notifyInboxTitle">Posteingang</h3>
+        <span id="notifyUnread" aria-live="polite"></span>
+        <button id="notifyMarkRead" type="button">Als gelesen markieren</button>
+      </div>
+      <p id="notifyEmpty" hidden>Keine Nachrichten vorhanden.</p>
+      <ol id="notifyMessages" aria-label="Nachrichten"></ol>
+    </section>
+  </div>
+</section>`);
 const mini=view('moduleMini','panel lcars-mini','<h2 id="moduleMiniTitle"></h2><img id="moduleMiniImg" alt=""><p id="moduleMiniText"></p><button id="sxApodOpen" hidden type="button">NASA APOD QUELLE ↗</button>');
 let selected='tactical',epViewer=null,epLoading=null,quakes=null,epTimer=null,fetching=false,lastFetch=0,epMarkers=null,geoQuakes=null,geoPending=false,geoTimeout=null,geoLastRequest=0;const epData={};
 const send=(type,data={})=>window.chrome?.webview?.postMessage({type,...data});
 const dateFormat=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'short'});
 const number=new Intl.NumberFormat('de-AT',{maximumFractionDigits:2});
 const text=(id,value)=>{$(id).textContent=value;};
-function switchView(name){if(!Object.hasOwn(titles,name)||name===selected)return;selected=name;tactical.forEach(n=>n.hidden=name!=='tactical');earth.hidden=name!=='earth-pulse';intelligence.hidden=name!=='web';mini.hidden=name==='tactical';mini.classList.toggle('ep-mini',name==='earth-pulse');mini.classList.toggle('sx-mini',name==='data');closeEpInfo();if(name!=='earth-pulse')earth.classList.remove('ep-expanded');for(const button of dash.querySelectorAll('.menu-buttons button')){if(button.dataset.action===name)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}for(const r of dash.querySelectorAll('[data-nav-fill]'))r.setAttribute('fill',r.dataset.navFill===name?'#ed789a':'#ffb343');const title=$('lcarsViewTitle');if(title){title.textContent=titles[name];title.setAttribute('textLength',name==='tactical'?94:name==='data'?75:name==='web'?145:130);}text('moduleMiniTitle',name==='data'?'MISSION CONTROL':name==='web'?'PANDA INTELLIGENCE':'PLANET MONITOR');$('moduleMiniImg').onerror=null;$('moduleMiniImg').title='';$('moduleMiniImg').alt='';$('sxApodOpen').hidden=name!=='data';$('moduleMiniImg').src=name==='data'?'spacex-launch.jpg':name==='web'?'panda-starfleet.png':'earth-pulse-day.jpg';text('moduleMiniText',name==='data'?'NASA APOD · lädt':name==='web'?'Lokaler Entwurf · KI/MCP nicht verbunden':'Earth Pulse · Natural Earth · Klick = groß');document.dispatchEvent(new CustomEvent('panda-view-changed',{detail:name}));animateWorkspace(name);if(name==='earth-pulse'){epMotion.resumeAt=0;epMotion.last=null;initEarth();refreshEarth();epTimer=setInterval(refreshEarth,600_000);}else{clearInterval(epTimer);epTimer=null;stopEpZoom();epMotion.holding=false;}if(name==='tactical')requestAnimationFrame(()=>{try{viewer?.resize();viewer?.scene.requestRender();}catch{}});}
+function switchView(name){if(!Object.hasOwn(titles,name)||name===selected)return;selected=name;tactical.forEach(n=>n.hidden=name!=='tactical');earth.hidden=name!=='earth-pulse';intelligence.hidden=name!=='web';notifyView.hidden=name!=='notify';mini.hidden=name==='tactical'||name==='notify'||name==='web';mini.classList.toggle('ep-mini',name==='earth-pulse');mini.classList.toggle('sx-mini',name==='data');closeEpInfo();if(name!=='earth-pulse')earth.classList.remove('ep-expanded');for(const button of dash.querySelectorAll('.menu-buttons button')){if(button.dataset.action===name)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}for(const r of dash.querySelectorAll('[data-nav-fill]'))r.setAttribute('fill',r.dataset.navFill===name?'#ed789a':r.dataset.navFill==='notify'?'#779ffd':'#ffb343');const title=$('lcarsViewTitle');if(title){title.textContent=titles[name];title.setAttribute('textLength',name==='tactical'?94:name==='data'?75:name==='web'?145:name==='notify'?90:130);}text('moduleMiniTitle',name==='data'?'MISSION CONTROL':name==='web'?'PANDA INTELLIGENCE':'PLANET MONITOR');$('moduleMiniImg').onerror=null;$('moduleMiniImg').title='';$('moduleMiniImg').alt='';$('sxApodOpen').hidden=name!=='data';$('moduleMiniImg').src=name==='data'?'spacex-launch.jpg':name==='web'?'panda-starfleet.png':'earth-pulse-day.jpg';text('moduleMiniText',name==='data'?'NASA APOD · lädt':name==='web'?'Lokaler Entwurfsmodus':'Earth Pulse · Natural Earth · Klick = groß');document.dispatchEvent(new CustomEvent('panda-view-changed',{detail:name}));animateWorkspace(name);if(name==='earth-pulse'){epMotion.resumeAt=0;epMotion.last=null;initEarth();refreshEarth();epTimer=setInterval(refreshEarth,600_000);}else{clearInterval(epTimer);epTimer=null;stopEpZoom();epMotion.holding=false;}if(name==='tactical')requestAnimationFrame(()=>{try{viewer?.resize();viewer?.scene.requestRender();}catch{}});}
 let workspaceAnimations=[];
-function animateWorkspace(name){for(const a of workspaceAnimations)a.cancel();workspaceAnimations=[];if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;let nodes=name==='tactical'?tactical:[name==='earth-pulse'?earth:name==='web'?intelligence:$('spacexBoard')];if(name!=='tactical')nodes.push(mini);for(const node of nodes){if(node&&!node.hidden&&node.animate)workspaceAnimations.push(node.animate([{opacity:.25},{opacity:1}],{duration:350,easing:'cubic-bezier(.16,1,.3,1)'}));}}
-const projectRead=createProjectUI({bridge:window.chrome?.webview,title:$('piProjectTitle'),status:$('piProjectStatus'),nextStep:$('piProjectNext'),source:$('piProjectSource'),onState:state=>text('piNotionState',state==='ok'?'● Notion · Abruf bestätigt':state==='waiting'?'○ Notion · Abruf läuft':'○ Notion · kein bestätigter Abruf')});
-document.addEventListener('panda-view-changed',e=>e.detail==='web'?projectRead.enter():projectRead.leave());
+function animateWorkspace(name){for(const a of workspaceAnimations)a.cancel();workspaceAnimations=[];if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;let nodes=name==='tactical'?tactical:[name==='earth-pulse'?earth:name==='web'?intelligence:name==='notify'?notifyView:$('spacexBoard')];if(name!=='tactical'&&name!=='notify')nodes.push(mini);for(const node of nodes){if(node&&!node.hidden&&node.animate)workspaceAnimations.push(node.animate([{opacity:.25},{opacity:1}],{duration:350,easing:'cubic-bezier(.16,1,.3,1)'}));}}
+const projectRead=createProjectUI({
+  bridge:window.chrome?.webview,
+  title:$('piProjectTitle'),status:$('piProjectStatus'),nextStep:$('piProjectNext'),source:$('piProjectSource'),
+  onState(state){
+    $('piProjectStatus').dataset.state=state;
+    $('piNotionState').dataset.state=state;
+    text('piNotionState',state==='ok'?'Abruf bestätigt':state==='waiting'?'Abruf läuft':'Kein bestätigter Abruf');
+  }
+});
+const registry=createRegistry(intelligence,{openNotion:url=>send('openProjectNotion',{url}),dateFormat,bridge:window.chrome?.webview});
+document.addEventListener('panda-view-changed',e=>{
+  if(e.detail!=='web'){projectRead.leave();return;}
+  registry.enter();
+  if(intelligence.querySelector('details').open)projectRead.enter();
+});
+intelligence.querySelector('details').addEventListener('toggle',event=>{
+  if(selected==='web'&&event.currentTarget.open)projectRead.enter();
+  else projectRead.leave();
+});
 document.addEventListener('panda-view',e=>switchView(e.detail));
+const notifyNative = createNotifyInboxUI({ root: notifyView, menu: dash.querySelector('.menu-buttons [data-action="notify"]'), bridge: window.chrome?.webview, dateFormat });
+const notifyStaging = createNotifyStagingUI({
+  root: notifyView,
+  menu: dash.querySelector('.menu-buttons [data-action="notify"]'),
+  bridge: window.chrome?.webview,
+  dateFormat
+});
+document.addEventListener('panda-view-changed', e => {
+  if (e.detail === 'notify') { notifyStaging.refresh(); notifyNative.refresh(); }
+});
+function showNotifyStatus(message){
+  const state=$('notifyState');
+  state.textContent=message;
+  state.hidden=false;
+}
+$('notifyOpen').onclick=()=>{
+  if(!window.chrome?.webview?.postMessage){
+    showNotifyStatus('PANDA Notify lässt sich aus der Windows-App öffnen.');
+    return;
+  }
+  $('notifyState').hidden=true;
+  send('menu',{action:'notify'});
+};
+window.chrome?.webview?.addEventListener('message',({data})=>{
+  if(data?.type==='notifyOpenFailed')showNotifyStatus('PANDA Notify konnte nicht im Browser geöffnet werden.');
+});
 // Escape changes the content, never opens or closes an extra page.
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&selected!=='tactical'&&!document.querySelector('dialog[open]')){event.preventDefault();event.stopImmediatePropagation();switchView('tactical');dash.querySelector('[data-action="tactical"]').focus();}},true);
 dash.querySelector('[data-action="tactical"]').setAttribute('aria-current','page');
@@ -71,7 +212,35 @@ function epZoom(factor){if(epViewer)beginEpZoom((epZoomTarget??epViewer.camera.p
 $('epZoomIn').onclick=()=>epZoom(.88);$('epZoomOut').onclick=()=>epZoom(1/.88);
 function center(lon,lat,h){if(epViewer){stopEpZoom();pauseEp();closeEpInfo();epViewer.camera.cancelFlight();epViewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(lon,lat,PandaZoom.clamp(h)),orientation:{heading:0,pitch:-Cesium.Math.PI_OVER_TWO,roll:0}});updateEpDetail();epViewer.scene.requestRender();}}
 $('epCenter').onclick=()=>center(12,25,20_000_000);$('epVienna').onclick=()=>center(16.3738,48.2082,160_000);
-let drafts=0;$('piForm').onsubmit=event=>{event.preventDefault();const value=$('piPrompt').value.trim();if(!value)return;const p=document.createElement('p');p.className='pi-draft';p.textContent='Entwurf · '+value;$('piHistory').append(p);$('piPrompt').value='';text('piActivity',`${++drafts} lokale Entwürfe · nicht gesendet`);p.scrollIntoView({block:'nearest'});};$('piClear').onclick=()=>{$('piHistory').querySelectorAll('.pi-draft').forEach(n=>n.remove());drafts=0;text('piActivity','Keine Entwürfe in dieser Sitzung.');$('piPrompt').value='';};$('piIdea').onclick=()=>{const input=$('piPrompt');if(!input.value.trim())input.value='Projekt: \nZiel: \nOffen: \nNächster Schritt: ';input.focus();};$('piPortal').onclick=()=>send('menu',{action:'web'});
+let drafts=0;
+$('piForm').onsubmit=event=>{
+  event.preventDefault();
+  const input=$('piPrompt'),value=input.value.trim();
+  if(!value)return;
+  const draft=document.createElement('p');
+  draft.className='pi-draft';
+  draft.textContent=value;
+  const history=$('piHistory');
+  history.append(draft);
+  input.value='';
+  drafts++;
+  text('piActivity',drafts===1?'1 Entwurf':`${drafts} Entwürfe`);
+  history.scrollTop=history.scrollHeight;
+  input.focus({preventScroll:true});
+};
+$('piClear').onclick=()=>{
+  $('piHistory').querySelectorAll('.pi-draft').forEach(draft=>draft.remove());
+  drafts=0;
+  text('piActivity','0 Entwürfe');
+  $('piPrompt').value='';
+  $('piPrompt').focus();
+};
+$('piIdea').onclick=()=>{
+  const input=$('piPrompt');
+  if(!input.value.trim())input.value='Projekt: \nZiel: \nOffen: \nNächster Schritt: ';
+  input.focus();
+};
+$('piPortal').onclick=()=>send('menu',{action:'web'});
 window.pandaNavigation={get view(){return selected;},get earthRotationState(){return rotationState();},get earthHeight(){return epViewer?.camera.positionCartographic.height;},get earthDetail(){return epDetailLayer?{show:epDetailLayer.show,alpha:epDetailLayer.alpha,failed:epDetailFailed,maxLevel:epDetailLayer.imageryProvider.maximumLevel,resolutionScale:epViewer.resolutionScale}:null;},get earthZooming(){return epZoomTarget!==null;},get earthLongitude(){return epViewer?.camera.positionCartographic.longitude;},earthPoint(id){const e=visibleQuakes().find(x=>x.id===id||x.geoId===id);if(!e||!epViewer)return null;const q=Cesium.SceneTransforms.worldToWindowCoordinates(epViewer.scene,Cesium.Cartesian3.fromDegrees(e.lon,e.lat,100));return q&&{x:q.x,y:q.y};}};
 // Earth Pulse interactive overlay; independent from the Tactical viewer.
 const epMotion=new PandaEarthMotion();let epAuroraData=null,epAuroraLayer=null,epAuroraLoading=false,epAuroraGeneration=0,epVolcanoData=null,epVolcanoLoading=false;

@@ -7,7 +7,7 @@
  for (const button of document.querySelectorAll("[data-action]")) {
   button.title = button.getAttribute("aria-label");
   button.onclick = () => {
-   if (["tactical","web","data","earth-pulse"].includes(button.dataset.action)) { document.dispatchEvent(new CustomEvent("panda-view",{detail:button.dataset.action})); if(button.dataset.action==="tactical")send("menu",{action:"tactical",place}); return; }
+   if (["tactical","web","data","earth-pulse","notify"].includes(button.dataset.action)) { document.dispatchEvent(new CustomEvent("panda-view",{detail:button.dataset.action})); if(button.dataset.action==="tactical")send("menu",{action:"tactical",place}); return; }
    send("menu", {action:button.dataset.action, place});
   };
  }

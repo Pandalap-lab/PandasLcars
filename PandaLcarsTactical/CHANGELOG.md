@@ -1,3 +1,20 @@
+# PandasLcars 0.6.24
+
+- 04 Intelligence liest den vollständigen Projektstand aus dem Windows-Profil und aktualisiert passende Projekte live aus Notion. Beim Ausfall des Live-Abrufs bleibt die Projektliste sichtbar.
+- Der Notion-Abruf wechselt bei einer blockierten Verbindung zur erreichbaren Adressfamilie.
+- 06 Notify unterstützt einen authentifizierten Nur-Lese-Posteingang mit Ungelesen-Zähler und grüner Lasche. Der Browser-Einstieg bleibt verfügbar.
+
+# PandasLcars 0.6.23 - Windows-Releasekandidat
+
+- 04 Intelligence: Projektübersicht mit Suche, Statusfiltern, getrennten stabilen und Testversionen sowie direkten Notion-Links. Geschützter Zugriff erforderlich; ohne Zugriff klare Verbindungsanzeige statt lokaler Testdaten.
+- Lokale Entwürfe und bisheriger Projektstatus bleiben unter den aufklappbaren Verbindungen erreichbar.
+- 06 Notify behält im produktiven Build den Browser-Einstieg. Lokale Push- und Kopplungstests sind nicht Teil dieses Releases.
+
+# PandasLcars 0.6.22 - Entwicklung
+
+- 04 Intelligence mit eigenem Entwurfsbereich und kompakter Projektübersicht. Notion-Zeitstempel und Verbindungsstatus stehen direkt neben dem Projekt.
+- Entwurfsverlauf und lange Projektnotizen lassen sich getrennt scrollen. Die Eingabe bleibt sichtbar.
+
 # PandasLcars 0.6.21 - privater Entwicklungskandidat
 
 Panda Intelligence: feste lesende Notion-Projektion vorbereitet; keine produktive Verbindung, kein Release und keine Geräteabnahme.
