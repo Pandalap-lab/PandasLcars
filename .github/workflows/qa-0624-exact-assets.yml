@@ -1,0 +1,32 @@
+name: Verify exact LCARS 0.6.24 installer
+
+on:
+  push:
+    branches:
+      - qa/0.6.24-exact-assets
+
+permissions: {}
+
+jobs:
+  exact-upgrade:
+    if: github.repository == 'Pandalap-lab/PandasLcars' && github.ref == 'refs/heads/qa/0.6.24-exact-assets' && github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    permissions:
+      # Draft releases require push-level repository access. This job only reads assets.
+      contents: write
+    env:
+      LCARS_RELEASE_SOURCE_COMMIT: 'ff0c7a1916dc4d44e215a84588797aab0ee2095e'
+    steps:
+      - name: Check out the verification harness
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the draft points to the exact source and download pinned installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/Test-Lcars0624ExactUpgrade.ps1 -Phase Download
+      - name: Test upgrade and preservation with the exact installers
+        shell: pwsh
+        run: ./tools/Test-Lcars0624ExactUpgrade.ps1 -Phase Upgrade
