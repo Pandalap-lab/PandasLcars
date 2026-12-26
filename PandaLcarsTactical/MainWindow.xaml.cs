@@ -189,7 +189,9 @@ public sealed partial class MainWindow : Window
                 case "waterLevel":
                     if (waterLevel is null) { waterLevel = new WaterLevelView(); waterLevel.Updated += Send; Root.Children.Insert(0, waterLevel.View); }
                     waterTimer.Start();
-                    if (internetConnected != false) await waterLevel.RefreshAsync();
+                    var manualWaterRefresh = message.TryGetProperty("manual", out var manual) && manual.ValueKind == JsonValueKind.True;
+                    if (internetConnected != false) await waterLevel.RefreshAsync(manualWaterRefresh);
+                    else if (manualWaterRefresh) Send(new { type = "waterLevel", state = "offline" });
                     break;
                 case "displaySettings": SendDisplay(); break;
                 case "displaySave":

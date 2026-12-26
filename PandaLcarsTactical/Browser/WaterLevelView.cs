@@ -16,9 +16,9 @@ public sealed class WaterLevelView : IDisposable
     private DateTimeOffset lastAttempt;
     private readonly CancellationTokenSource lifetime = new();
     public event Action<object>? Updated;
-    public async Task RefreshAsync()
+    public async Task RefreshAsync(bool manual = false)
     {
-        if (disposed || busy || DateTimeOffset.UtcNow - lastAttempt < TimeSpan.FromSeconds(20)) return;
+        if (disposed || busy || (!manual && DateTimeOffset.UtcNow - lastAttempt < TimeSpan.FromSeconds(20))) return;
         busy = true; lastAttempt = DateTimeOffset.UtcNow;
         Updated?.Invoke(new { type = "waterLevel", state = "loading" });
         try
@@ -40,13 +40,16 @@ public sealed class WaterLevelView : IDisposable
             }
             var navigation = new TaskCompletionSource<bool>();
             void Completed(object? sender, CoreWebView2NavigationCompletedEventArgs e) => navigation.TrySetResult(e.IsSuccess);
-            View.CoreWebView2.NavigationCompleted += Completed;
+            var browser = View.CoreWebView2;
+            browser.NavigationCompleted += Completed;
             try
             {
-                View.CoreWebView2.Navigate(Url);
+                // Navigating to the same hash route can leave the existing page and forecast in place.
+                if (string.Equals(browser.Source, Url, StringComparison.Ordinal)) browser.Reload();
+                else browser.Navigate(Url);
                 if (!await navigation.Task.WaitAsync(TimeSpan.FromSeconds(35), lifetime.Token)) throw new IOException("Navigation failed");
             }
-            finally { if (!disposed) View.CoreWebView2.NavigationCompleted -= Completed; }
+            finally { if (!disposed) browser.NavigationCompleted -= Completed; }
             // Angular loads data after navigation. Wait for a stable, nonempty
             // original canvas; no inferred measurements or local chart redraw.
             string? previous = null;
