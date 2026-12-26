@@ -1,3 +1,7 @@
+# PandasLcars 0.6.25
+
+- Donau · Korneuburg lädt die Hydro-NÖ-Prognose beim Klick auf Aktualisieren und bei automatischen Abrufen neu. Schlägt ein Abruf fehl, zeigt die Kachel die letzte Grafik mit der Uhrzeit des letzten erfolgreichen Abrufs.
+
 # PandasLcars 0.6.24
 
 - 04 Intelligence liest den vollständigen Projektstand aus dem Windows-Profil und aktualisiert passende Projekte live aus Notion. Beim Ausfall des Live-Abrufs bleibt die Projektliste sichtbar.
